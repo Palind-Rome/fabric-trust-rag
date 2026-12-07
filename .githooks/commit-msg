@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+
+MSG_FILE="$1"
+FIRST_LINE=$(head -n 1 "$MSG_FILE" | tr -d '\r')
+
+# 允许 Git 自动生成的 Merge / Revert 提交
+case "$FIRST_LINE" in
+  Merge\ *|Revert\ *)
+    exit 0
+    ;;
+esac
+
+# 轻量 Conventional Commits 校验：<type>(<optional-scope>): <subject>
+if ! printf '%s\n' "$FIRST_LINE" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|exp)(\([a-z0-9._/-]+\))?!?: .{1,100}$'; then
+  cat >&2 <<EOF
+[commit-msg] 提交信息格式不符合 Conventional Commits 规范：
+  当前首行: $FIRST_LINE
+
+  正确示例:
+    feat(chaincode): 实现多机构背书审核合约
+    fix(verifier): 修复空切片校验边界问题
+    docs(api): 更新投毒攻击模拟接口说明
+    exp(ragas): 添加 5%-30% 投毒拦截率评测脚本
+
+  允许的类型: feat, fix, docs, style, refactor, perf, test, build, ci, chore, exp
+EOF
+  exit 1
+fi

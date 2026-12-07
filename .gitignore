@@ -1,0 +1,53 @@
+# Local agent artifacts & env
+.local/
+.env
+.env.local
+*.local
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Web
+node_modules/
+web/dist/
+web/.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Go
+*.exe
+*.out
+*.test
+coverage.out
+bin/
+
+# Fabric crypto / runtime generated artifacts (regenerated via scripts)
+blockchain/network/organizations/
+blockchain/network/channel-artifacts/
+blockchain/network/system-genesis-block/
+blockchain/network/*.tar.gz
+
+# Experiment large outputs (keep summary charts/tables tracked explicitly when needed)
+experiments/outputs/raw/
+*.sqlite
+*.db
+qdrant_storage/

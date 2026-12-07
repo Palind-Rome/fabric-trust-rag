@@ -1,0 +1,25 @@
+name: 功能开发 (Feature)
+description: 新增系统核心模块或页面功能
+labels: ["type:feature", "status:ready"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 任务目标
+      description: 说明该功能解决什么问题以及在整体演示/实验中的作用。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 实现范围与涉及目录
+      description: 列出具体文件/目录路径与依赖的接口契约。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收条件
+      description: 给出可执行的验证命令、单元测试覆盖点或演示效果标准。
+    validations:
+      required: true

@@ -1,0 +1,223 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      docs: ${{ steps.filter.outputs.docs }}
+      go_chaincode: ${{ steps.filter.outputs.go_chaincode }}
+      go_gateway: ${{ steps.filter.outputs.go_gateway }}
+      python_rag: ${{ steps.filter.outputs.python_rag }}
+      python_exp: ${{ steps.filter.outputs.python_exp }}
+      web: ${{ steps.filter.outputs.web }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            docs:
+              - '**.md'
+              - 'docs/**'
+              - 'api/**'
+              - '.github/**'
+              - '.agents/**'
+            go_chaincode:
+              - 'blockchain/chaincode/**'
+            go_gateway:
+              - 'services/fabric-gateway/**'
+            python_rag:
+              - 'services/rag-backend/**'
+            python_exp:
+              - 'experiments/**'
+            web:
+              - 'web/**'
+            infra:
+              - 'compose*.yaml'
+              - 'compose*.yml'
+              - 'blockchain/network/**'
+              - 'scripts/**'
+              - '.githooks/**'
+              - 'Makefile'
+
+  docs:
+    name: Docs & Config Check
+    needs: changes
+    if: needs.changes.outputs.docs == 'true' || needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JSON and shell scripts
+        run: |
+          python3 -c "import json; json.load(open('.github/labels.json'))"
+          bash -n .githooks/commit-msg
+          if [ -d blockchain/network ]; then
+            find blockchain/network -name '*.sh' -exec bash -n {} +
+          fi
+      - name: Validate Node workflow script syntax
+        run: node --check scripts/workflow.mjs
+      - name: Validate Docker Compose syntax
+        if: hash docker 2>/dev/null
+        run: |
+          if [ -f compose.yaml ]; then
+            docker compose -f compose.yaml config -q
+          fi
+
+  go-chaincode:
+    name: Go Chaincode
+    needs: changes
+    if: needs.changes.outputs.go_chaincode == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blockchain/chaincode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache-dependency-path: blockchain/chaincode/go.sum
+      - name: Vet & Test Chaincode
+        run: |
+          if [ -f go.mod ]; then
+            go vet ./...
+            go test -race -count=1 ./...
+          fi
+
+  go-gateway:
+    name: Go Fabric Gateway
+    needs: changes
+    if: needs.changes.outputs.go_gateway == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/fabric-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache-dependency-path: services/fabric-gateway/go.sum
+      - name: Vet & Test Gateway
+        run: |
+          if [ -f go.mod ]; then
+            go vet ./...
+            go test -race -count=1 ./...
+          fi
+
+  python-rag:
+    name: Python RAG Backend
+    needs: changes
+    if: needs.changes.outputs.python_rag == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/rag-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff pytest
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+      - name: Lint & Test RAG Backend
+        run: |
+          ruff check .
+          if [ -d tests ] && [ -n "$(find tests -name 'test_*.py' -print -quit)" ]; then
+            pytest -q
+          fi
+
+  python-experiments:
+    name: Python Experiments
+    needs: changes
+    if: needs.changes.outputs.python_exp == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff pytest
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+      - name: Lint & Test Experiments
+        run: |
+          ruff check .
+          if [ -d tests ] && [ -n "$(find tests -name 'test_*.py' -print -quit)" ]; then
+            pytest -q
+          fi
+
+  web:
+    name: Web Frontend
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install, Typecheck & Build
+        run: |
+          if [ -f package.json ]; then
+            if [ -f package-lock.json ]; then
+              npm ci --no-audit
+            else
+              npm install --no-audit
+            fi
+            npm run check --if-present
+            npm run build --if-present
+          fi
+
+  ci-pass:
+    name: CI Summary
+    if: always()
+    needs: [changes, docs, go-chaincode, go-gateway, python-rag, python-experiments, web]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check all executed jobs succeeded
+        run: |
+          for r in \
+            "${{ needs.changes.result }}" \
+            "${{ needs.docs.result }}" \
+            "${{ needs.go-chaincode.result }}" \
+            "${{ needs.go-gateway.result }}" \
+            "${{ needs.python-rag.result }}" \
+            "${{ needs.python-experiments.result }}" \
+            "${{ needs.web.result }}"; do
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
+              echo "CI failed: job result was $r"
+              exit 1
+            fi
+          done
+          echo "All relevant CI checks passed! You may self-merge to main."

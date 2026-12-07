@@ -1,0 +1,22 @@
+name: 工程/实验/文档任务 (Task)
+description: 基础设施、网络部署、实验评测、报告或答辩准备
+labels: ["type:task", "status:ready"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 任务目标
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 执行范围与依赖
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收条件
+    validations:
+      required: true

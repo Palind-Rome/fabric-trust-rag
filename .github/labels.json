@@ -1,0 +1,23 @@
+[
+  { "name": "type:feature", "color": "1D76DB", "description": "新增系统功能或核心模块" },
+  { "name": "type:bug", "color": "D73A4A", "description": "修复可复现的缺陷" },
+  { "name": "type:task", "color": "5319E7", "description": "工程脚手架、基础设施或联调任务" },
+  { "name": "type:docs", "color": "0075CA", "description": "架构文档、实验报告与答辩 PPT" },
+  { "name": "type:experiment", "color": "0E8A16", "description": "数据集构建、攻防评测、RAGAs 与性能压测" },
+  { "name": "area:fabric-network", "color": "C5DEF5", "description": "Hyperledger Fabric 2.5 网络拓扑与 PKI 身份" },
+  { "name": "area:chaincode", "color": "C5DEF5", "description": "Go 智能合约 (登记/审核/验真/告警)" },
+  { "name": "area:gateway", "color": "C5DEF5", "description": "Go Fabric Gateway REST 服务与缓存" },
+  { "name": "area:rag-core", "color": "C5DEF5", "description": "切片/哈希/Merkle/签名/Qdrant/验真中间件" },
+  { "name": "area:rag-api", "color": "C5DEF5", "description": "FastAPI 路由、投毒攻击模拟 API 与后端集成" },
+  { "name": "area:web", "color": "C5DEF5", "description": "React + TypeScript 可视化演示前端" },
+  { "name": "area:experiments", "color": "C5DEF5", "description": "语料库、投毒实验、RAGAs 指标与压测绘图" },
+  { "name": "area:docs", "color": "C5DEF5", "description": "架构设计、API 契约、实验报告与答辩 PPT" },
+  { "name": "area:infra", "color": "C5DEF5", "description": "Docker Compose 编排、CI/CD 与协作脚本" },
+  { "name": "priority:p0", "color": "B60205", "description": "主干关键路径，阻塞下游任务" },
+  { "name": "priority:p1", "color": "D93F0B", "description": "核心功能与演示必需任务" },
+  { "name": "priority:p2", "color": "FBCA04", "description": "增强优化与收尾任务" },
+  { "name": "status:ready", "color": "0E8A16", "description": "前置依赖已完成，可立即领取开工" },
+  { "name": "status:in-progress", "color": "0052CC", "description": "负责人正在开发中" },
+  { "name": "status:blocked", "color": "B60205", "description": "等待前置 Issue 合并解锁" },
+  { "name": "agent:assisted", "color": "D4C5F9", "description": "由 AI Agent 协助开发的 PR" }
+]

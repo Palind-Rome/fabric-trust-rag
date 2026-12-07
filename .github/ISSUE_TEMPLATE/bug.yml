@@ -1,0 +1,16 @@
+name: 缺陷修复 (Bug)
+description: 报告联调、运行或实验中的可复现问题
+labels: ["type:bug", "status:ready"]
+body:
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤与错误信息
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为与验收标准
+    validations:
+      required: true
