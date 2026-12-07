@@ -70,7 +70,7 @@ function getBlocking(repo, num) {
 }
 
 function extractOwnerFromBody(body = '') {
-  const match = body.match(/负责成员[：:]\s*@([A-Za-z0-9-]+)/);
+  const match = body.match(/负责成员\*{0,2}[：:]\s*@([A-Za-z0-9-]+)/);
   return match ? match[1] : null;
 }
 
