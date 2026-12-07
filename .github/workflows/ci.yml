@@ -27,6 +27,8 @@ jobs:
       infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: dorny/paths-filter@v3
         id: filter
         with:
@@ -72,9 +74,8 @@ jobs:
       - name: Validate Node workflow script syntax
         run: node --check scripts/workflow.mjs
       - name: Validate Docker Compose syntax
-        if: hash docker 2>/dev/null
         run: |
-          if [ -f compose.yaml ]; then
+          if command -v docker >/dev/null 2>&1 && [ -f compose.yaml ]; then
             docker compose -f compose.yaml config -q
           fi
 
@@ -91,7 +92,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.22'
-          cache-dependency-path: blockchain/chaincode/go.sum
+          cache: false
       - name: Vet & Test Chaincode
         run: |
           if [ -f go.mod ]; then
@@ -112,7 +113,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.22'
-          cache-dependency-path: services/fabric-gateway/go.sum
+          cache: false
       - name: Vet & Test Gateway
         run: |
           if [ -f go.mod ]; then
