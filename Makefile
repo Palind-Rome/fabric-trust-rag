@@ -1,8 +1,8 @@
-.PHONY: setup my-issues board brief check-docs check-go check-python check-web up down
+.PHONY: setup my-issues board brief check-docs check-go check-python check-web up down up-live down-live smoke
 
 setup:
 	git config core.hooksPath .githooks
-	chmod +x .githooks/commit-msg scripts/workflow.mjs
+	chmod +x .githooks/commit-msg scripts/workflow.mjs scripts/smoke-test.sh
 	@echo "✓ 已启用本地 commit-msg 钩子与协作脚本。"
 
 my-issues:
@@ -18,6 +18,7 @@ brief:
 check-docs:
 	python3 -c "import json; json.load(open('.github/labels.json'))"
 	bash -n .githooks/commit-msg
+	bash -n scripts/smoke-test.sh
 	node --check scripts/workflow.mjs
 	@echo "✓ Docs & workflow scripts check passed."
 
@@ -33,7 +34,16 @@ check-web:
 	@if [ -f web/package.json ]; then (cd web && npm run check && npm run build); fi
 
 up:
-	docker compose -f compose.yaml up -d
+	docker compose -f compose.yaml up -d --build
 
 down:
 	docker compose -f compose.yaml down
+
+up-live:
+	docker compose -f compose.yaml -f compose.live.yaml up -d --build
+
+down-live:
+	docker compose -f compose.yaml -f compose.live.yaml down
+
+smoke:
+	./scripts/smoke-test.sh

@@ -1,3 +1,5 @@
+name: fabric-trust-rag
+
 services:
   qdrant:
     image: qdrant/qdrant:v1.12.5
@@ -20,6 +22,90 @@ services:
       - ipfs_data:/data/ipfs
     restart: unless-stopped
 
+  fabric-gateway:
+    build:
+      context: ./services/fabric-gateway
+      dockerfile: Dockerfile
+    container_name: trustrag-fabric-gateway
+    environment:
+      FABRIC_MODE: ${FABRIC_MODE:-mock}
+      FABRIC_GATEWAY_PORT: "8080"
+      FABRIC_CHANNEL: ${FABRIC_CHANNEL:-ragchannel}
+      FABRIC_CHAINCODE: ${FABRIC_CHAINCODE:-trustrag}
+      MOCK_LEDGER_FILE: /data/mock-ledger.json
+    ports:
+      - "${FABRIC_GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - gateway_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/fabric/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  rag-backend:
+    build:
+      context: ./services/rag-backend
+      dockerfile: Dockerfile
+    container_name: trustrag-rag-backend
+    depends_on:
+      fabric-gateway:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    environment:
+      FABRIC_MODE: ${FABRIC_MODE:-mock}
+      FABRIC_GATEWAY_URL: http://fabric-gateway:8080
+      FABRIC_CHANNEL: ${FABRIC_CHANNEL:-ragchannel}
+      FABRIC_CHAINCODE: ${FABRIC_CHAINCODE:-trustrag}
+      QDRANT_MODE: ${QDRANT_MODE:-memory}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-trust_rag_chunks}
+      IPFS_ENABLED: ${IPFS_ENABLED:-false}
+      IPFS_API_URL: http://ipfs:5001
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_API_BASE: ${LLM_API_BASE:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-mock}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-zh-v1.5}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      EXPERIMENTS_SUMMARY_PATH: /repo/experiments/outputs/summary.json
+    ports:
+      - "${RAG_BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./experiments/outputs:/repo/experiments/outputs:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    container_name: trustrag-web
+    depends_on:
+      rag-backend:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-5173}:80"
+    restart: unless-stopped
+
 volumes:
   qdrant_data:
   ipfs_data:
+  gateway_data:
