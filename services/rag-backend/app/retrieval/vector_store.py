@@ -54,19 +54,15 @@ class VectorStore:
         self._initialized = False
         self._create_metadata_indexes = create_metadata_indexes
 
-    @classmethod
-    def from_settings(cls, settings: Settings, embedder: Embedder) -> VectorStore:
+    @staticmethod
+    def from_settings(settings: Settings, embedder: Embedder) -> VectorStore:
         if settings.qdrant_mode == "memory":
-            client = AsyncQdrantClient(location=":memory:")
-        else:
-            client = AsyncQdrantClient(
-                url=settings.qdrant_url, api_key=settings.qdrant_api_key, timeout=10
-            )
-        return cls(
-            client,
-            embedder,
-            collection=settings.qdrant_collection,
-            create_metadata_indexes=settings.qdrant_mode == "remote",
+            return InMemoryVectorStore(embedder, collection=settings.qdrant_collection)
+        client = AsyncQdrantClient(
+            url=settings.qdrant_url, api_key=settings.qdrant_api_key, timeout=10
+        )
+        return VectorStore(
+            client, embedder, collection=settings.qdrant_collection, create_metadata_indexes=True
         )
 
     async def close(self) -> None:
@@ -178,3 +174,34 @@ class VectorStore:
             await self._client.delete(
                 self._collection, points_selector=[_point_id(chunk_id)], wait=True
             )
+
+
+class InMemoryVectorStore(VectorStore):
+    """为隔离的演示数据和测试实现 ChunkStore 协议。"""
+
+    def __init__(self, embedder: Embedder, *, collection: str) -> None:
+        super().__init__(AsyncQdrantClient(location=":memory:"), embedder, collection=collection)
+        self._write_lock = Lock()
+
+    async def insert_chunk(self, chunk: Chunk) -> None:
+        async with self._write_lock:
+            if await self.get_chunk(chunk.chunk_id) is not None:
+                raise ValueError(f"切片已存在: {chunk.chunk_id}")
+            await super().upsert([chunk])
+
+    async def overwrite_text(self, chunk_id: str, text: str) -> Chunk:
+        async with self._write_lock:
+            chunk = await self.get_chunk(chunk_id)
+            if chunk is None:
+                raise KeyError(chunk_id)
+            updated = replace(chunk, text=text, text_hash=hash_text(text))
+            await super().upsert([updated])
+            return updated
+
+    async def upsert(self, chunks: Sequence[Chunk]) -> None:
+        async with self._write_lock:
+            await super().upsert(chunks)
+
+    async def delete_chunk(self, chunk_id: str) -> None:
+        async with self._write_lock:
+            await super().delete_chunk(chunk_id)
