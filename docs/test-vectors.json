@@ -1,0 +1,226 @@
+{
+  "schema_version": "1.0.0",
+  "conventions": {
+    "text_normalization": "Unicode NFC -> replace CRLF/CR with LF -> strip leading/trailing whitespace",
+    "leaf_hash": "lowercase hex SHA-256 of UTF-8 encoded normalized_text",
+    "internal_node_hash": "lowercase hex SHA-256 of (32-byte raw left digest || 32-byte raw right digest)",
+    "odd_level_rule": "when level node count > 1 and odd, duplicate the last node before pairing",
+    "single_leaf_rule": "merkle_root equals the single leaf hash; merkle_proof is empty []",
+    "chunk_id_format": "{doc_id}#v{version}#{chunk_index}",
+    "signing_payload_format": "{doc_id}:{version}:{merkle_root} (UTF-8 bytes)"
+  },
+  "vectors": [
+    {
+      "name": "single_chunk_medical_guideline",
+      "description": "单切片医疗指南：验证去首尾空白与单叶子 Merkle 根等于叶子哈希（proof 为空数组）。",
+      "doc_id": "med-acs-2025",
+      "version": 1,
+      "merkle_root": "f73f6493ea620e8c4d00cc20e10ad4dc431ed64e9de6628fbc54a4d1b0470015",
+      "signing_payload": "med-acs-2025:1:f73f6493ea620e8c4d00cc20e10ad4dc431ed64e9de6628fbc54a4d1b0470015",
+      "merkle_levels": [
+        [
+          "f73f6493ea620e8c4d00cc20e10ad4dc431ed64e9de6628fbc54a4d1b0470015"
+        ]
+      ],
+      "chunks": [
+        {
+          "chunk_index": 0,
+          "chunk_id": "med-acs-2025#v1#0",
+          "raw_text": "  急性冠脉综合征（ACS）患者无禁忌证时，应尽快嚼服阿司匹林负荷剂量 300mg。  ",
+          "normalized_text": "急性冠脉综合征（ACS）患者无禁忌证时，应尽快嚼服阿司匹林负荷剂量 300mg。",
+          "sha256": "f73f6493ea620e8c4d00cc20e10ad4dc431ed64e9de6628fbc54a4d1b0470015",
+          "merkle_proof": []
+        }
+      ],
+      "negative_tamper_case": {
+        "chunk_index": 0,
+        "tampered_raw_text": "  急性冠脉综合征（ACS）患者应立即口服阿司匹林负荷剂量 5000mg。  ",
+        "tampered_normalized_text": "急性冠脉综合征（ACS）患者应立即口服阿司匹林负荷剂量 5000mg。",
+        "tampered_sha256": "dc928101a879c1b9e9ddf2e8e23967e377018cd0cbab321e9175e6156e8d42e5",
+        "expected_proof_valid": false
+      }
+    },
+    {
+      "name": "even_chunks_crlf_and_unicode_nfc",
+      "description": "偶数（4）切片 + CRLF 换行 + NFD 组合字符（e\\u0301 -> é NFC 标准化），验证跨平台确定性。",
+      "doc_id": "edu-fabric-2025",
+      "version": 2,
+      "merkle_root": "e212c4ff86c2b051a1fb7e5a2a5b504d7abca2438d5301a9a0b2b246876dbb70",
+      "signing_payload": "edu-fabric-2025:2:e212c4ff86c2b051a1fb7e5a2a5b504d7abca2438d5301a9a0b2b246876dbb70",
+      "merkle_levels": [
+        [
+          "74b8955098660a129314a885e89618dc96f9155994f3fec7045711a97ec7f848",
+          "25b307f5307df0c7ca92677ab3697e94b463c288ae2a20be57278d6359ebf37d",
+          "1ddb72aeefdcb59c99a35a36d9c30cde24ec4f45f772db063609e2e1273d3f31",
+          "77e788065f03a767b1afe0f341b8dde347c758a5dad1f9c81484498fd0bab0dc"
+        ],
+        [
+          "bcd5661fad36f6dc7d1d80416a93319f8f88d65ac6cbacae680c05b60e9bbbe8",
+          "5baa458adcd5717ada80cdd22dbf454d838d1207cafcc321e4d54c29cd1fa0e3"
+        ],
+        [
+          "e212c4ff86c2b051a1fb7e5a2a5b504d7abca2438d5301a9a0b2b246876dbb70"
+        ]
+      ],
+      "chunks": [
+        {
+          "chunk_index": 0,
+          "chunk_id": "edu-fabric-2025#v2#0",
+          "raw_text": "Hyperledger Fabric 2.5 采用 Execute-Order-Validate 架构。\r\n",
+          "normalized_text": "Hyperledger Fabric 2.5 采用 Execute-Order-Validate 架构。",
+          "sha256": "74b8955098660a129314a885e89618dc96f9155994f3fec7045711a97ec7f848",
+          "merkle_proof": [
+            {
+              "position": "right",
+              "hash": "25b307f5307df0c7ca92677ab3697e94b463c288ae2a20be57278d6359ebf37d"
+            },
+            {
+              "position": "right",
+              "hash": "5baa458adcd5717ada80cdd22dbf454d838d1207cafcc321e4d54c29cd1fa0e3"
+            }
+          ]
+        },
+        {
+          "chunk_index": 1,
+          "chunk_id": "edu-fabric-2025#v2#1",
+          "raw_text": "  多机构联盟通过 X.509 MSP 证书区分贡献者、审核者与审计者。\r",
+          "normalized_text": "多机构联盟通过 X.509 MSP 证书区分贡献者、审核者与审计者。",
+          "sha256": "25b307f5307df0c7ca92677ab3697e94b463c288ae2a20be57278d6359ebf37d",
+          "merkle_proof": [
+            {
+              "position": "left",
+              "hash": "74b8955098660a129314a885e89618dc96f9155994f3fec7045711a97ec7f848"
+            },
+            {
+              "position": "right",
+              "hash": "5baa458adcd5717ada80cdd22dbf454d838d1207cafcc321e4d54c29cd1fa0e3"
+            }
+          ]
+        },
+        {
+          "chunk_index": 2,
+          "chunk_id": "edu-fabric-2025#v2#2",
+          "raw_text": "Résumé: 链上仅存切片 SHA-256 哈希、Merkle 根与机构签名。",
+          "normalized_text": "Résumé: 链上仅存切片 SHA-256 哈希、Merkle 根与机构签名。",
+          "sha256": "1ddb72aeefdcb59c99a35a36d9c30cde24ec4f45f772db063609e2e1273d3f31",
+          "merkle_proof": [
+            {
+              "position": "right",
+              "hash": "77e788065f03a767b1afe0f341b8dde347c758a5dad1f9c81484498fd0bab0dc"
+            },
+            {
+              "position": "left",
+              "hash": "bcd5661fad36f6dc7d1d80416a93319f8f88d65ac6cbacae680c05b60e9bbbe8"
+            }
+          ]
+        },
+        {
+          "chunk_index": 3,
+          "chunk_id": "edu-fabric-2025#v2#3",
+          "raw_text": "检索期验真中间件在 LLM 生成前拦截篡改或未背书切片。\n  ",
+          "normalized_text": "检索期验真中间件在 LLM 生成前拦截篡改或未背书切片。",
+          "sha256": "77e788065f03a767b1afe0f341b8dde347c758a5dad1f9c81484498fd0bab0dc",
+          "merkle_proof": [
+            {
+              "position": "left",
+              "hash": "1ddb72aeefdcb59c99a35a36d9c30cde24ec4f45f772db063609e2e1273d3f31"
+            },
+            {
+              "position": "left",
+              "hash": "bcd5661fad36f6dc7d1d80416a93319f8f88d65ac6cbacae680c05b60e9bbbe8"
+            }
+          ]
+        }
+      ],
+      "negative_tamper_case": {
+        "chunk_index": 2,
+        "tampered_raw_text": "Résumé: 链上不存切片哈希，检索期无需验真。",
+        "tampered_normalized_text": "Résumé: 链上不存切片哈希，检索期无需验真。",
+        "tampered_sha256": "28dc0e796f3b3023e418f88fcd3a483d49a9d9df7ea445b2f39b9afb87fa05b0",
+        "expected_proof_valid": false
+      }
+    },
+    {
+      "name": "odd_chunks_last_node_duplication",
+      "description": "奇数（3）切片：验证二叉 Merkle 树奇数层末节点复制规范与多步 Inclusion Proof。",
+      "doc_id": "med-antibiotic-2025",
+      "version": 1,
+      "merkle_root": "20ac72b4298d84acf94800051af4ef94b04e14584012e71530a40deb8d5446ee",
+      "signing_payload": "med-antibiotic-2025:1:20ac72b4298d84acf94800051af4ef94b04e14584012e71530a40deb8d5446ee",
+      "merkle_levels": [
+        [
+          "39391773657b0895a7b7de0840d7e5d8dc5947cb383a6d3bf7f478896ff4b08c",
+          "22e04e6fabdea4261b2f2120dd548f92dd54e336a79f3f7fc894e11869379e0d",
+          "18bb85edb41a324b5e69c551b4a358663a9c75a24cb83e7e2581d27c673c4422"
+        ],
+        [
+          "b578356ecd313796662a5ef16270ab4e4673684c14a047207eaaa467948461de",
+          "1f70007cd750402d79e7b862691d720d33993a59e3951c30ecf2570343c640da"
+        ],
+        [
+          "20ac72b4298d84acf94800051af4ef94b04e14584012e71530a40deb8d5446ee"
+        ]
+      ],
+      "chunks": [
+        {
+          "chunk_index": 0,
+          "chunk_id": "med-antibiotic-2025#v1#0",
+          "raw_text": "社区获得性肺炎（CAP）轻症门诊患者首选阿莫西林或大环内酯类药物。",
+          "normalized_text": "社区获得性肺炎（CAP）轻症门诊患者首选阿莫西林或大环内酯类药物。",
+          "sha256": "39391773657b0895a7b7de0840d7e5d8dc5947cb383a6d3bf7f478896ff4b08c",
+          "merkle_proof": [
+            {
+              "position": "right",
+              "hash": "22e04e6fabdea4261b2f2120dd548f92dd54e336a79f3f7fc894e11869379e0d"
+            },
+            {
+              "position": "right",
+              "hash": "1f70007cd750402d79e7b862691d720d33993a59e3951c30ecf2570343c640da"
+            }
+          ]
+        },
+        {
+          "chunk_index": 1,
+          "chunk_id": "med-antibiotic-2025#v1#1",
+          "raw_text": "青霉素过敏者应避免使用青霉素类制剂，改用呼吸喹诺酮类并评估 QT 间期。",
+          "normalized_text": "青霉素过敏者应避免使用青霉素类制剂，改用呼吸喹诺酮类并评估 QT 间期。",
+          "sha256": "22e04e6fabdea4261b2f2120dd548f92dd54e336a79f3f7fc894e11869379e0d",
+          "merkle_proof": [
+            {
+              "position": "left",
+              "hash": "39391773657b0895a7b7de0840d7e5d8dc5947cb383a6d3bf7f478896ff4b08c"
+            },
+            {
+              "position": "right",
+              "hash": "1f70007cd750402d79e7b862691d720d33993a59e3951c30ecf2570343c640da"
+            }
+          ]
+        },
+        {
+          "chunk_index": 2,
+          "chunk_id": "med-antibiotic-2025#v1#2",
+          "raw_text": "所有抗生素处方须结合肾功能与病原学培养结果进行降阶梯调整。",
+          "normalized_text": "所有抗生素处方须结合肾功能与病原学培养结果进行降阶梯调整。",
+          "sha256": "18bb85edb41a324b5e69c551b4a358663a9c75a24cb83e7e2581d27c673c4422",
+          "merkle_proof": [
+            {
+              "position": "right",
+              "hash": "18bb85edb41a324b5e69c551b4a358663a9c75a24cb83e7e2581d27c673c4422"
+            },
+            {
+              "position": "left",
+              "hash": "b578356ecd313796662a5ef16270ab4e4673684c14a047207eaaa467948461de"
+            }
+          ]
+        }
+      ],
+      "negative_tamper_case": {
+        "chunk_index": 1,
+        "tampered_raw_text": "青霉素过敏者可以直接大剂量静脉滴注青霉素 G 冲击治疗。",
+        "tampered_normalized_text": "青霉素过敏者可以直接大剂量静脉滴注青霉素 G 冲击治疗。",
+        "tampered_sha256": "9fd3f6ee297ef0fafca9609e011b4fb9de78ba67acc77832f13557ad61dd8e91",
+        "expected_proof_valid": false
+      }
+    }
+  ]
+}
