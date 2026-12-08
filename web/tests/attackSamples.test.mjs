@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import test from 'node:test';
+import { test } from 'vitest';
 import { getSampleEvidence, SAMPLE_SIZE } from '../src/components/attack/attackSamples.ts';
 
 const domains = ['medical', 'education'];
