@@ -153,7 +153,9 @@ class TestDeterministicChunker:
 
     def test_markdown_preserves_sections(self) -> None:
         md = "# Intro\n\nWelcome text.\n\n## Details\n\nDetailed paragraph here."
-        chunks = chunk_document(md, "markdown", config=ChunkingConfig(chunk_size=40, chunk_overlap=5))
+        chunks = chunk_document(
+            md, "markdown", config=ChunkingConfig(chunk_size=40, chunk_overlap=5)
+        )
         sections = [c.section for c in chunks]
         assert "Intro" in sections
         assert "Details" in sections
@@ -162,8 +164,9 @@ class TestDeterministicChunker:
     def test_json_key_order_independent_determinism(self) -> None:
         json_a = '{"b": 2, "a": {"y": "hello", "x": "world"}}'
         json_b = '{"a": {"x": "world", "y": "hello"}, "b": 2}'
-        chunks_a = chunk_document(json_a, "json", config=ChunkingConfig(chunk_size=40, chunk_overlap=10))
-        chunks_b = chunk_document(json_b, "json", config=ChunkingConfig(chunk_size=40, chunk_overlap=10))
+        config = ChunkingConfig(chunk_size=40, chunk_overlap=10)
+        chunks_a = chunk_document(json_a, "json", config=config)
+        chunks_b = chunk_document(json_b, "json", config=config)
         assert [c.text for c in chunks_a] == [c.text for c in chunks_b]
         assert [c.text_hash for c in chunks_a] == [c.text_hash for c in chunks_b]
 
@@ -177,7 +180,9 @@ class TestDeterministicChunker:
 
     def test_end_to_end_chunk_hash_and_merkle_proof(self) -> None:
         content = "Alpha section.\n\nBeta section.\n\nGamma section."
-        chunks = chunk_document(content, "text", config=ChunkingConfig(chunk_size=20, chunk_overlap=5))
+        chunks = chunk_document(
+            content, "text", config=ChunkingConfig(chunk_size=20, chunk_overlap=5)
+        )
         tree = build_merkle_tree([c.text_hash for c in chunks])
         for chunk in chunks:
             chunk_id = format_chunk_id("doc-001", 1, chunk.chunk_index)
