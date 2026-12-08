@@ -21,10 +21,16 @@ export function parseApiMode(raw: string | undefined): ApiMode {
   throw new Error(`VITE_API_MODE 配置非法：「${raw}」，可选值为 ${API_MODES.join(' | ')}`);
 }
 
-/** 解析 `VITE_API_BASE_URL`：支持 http(s) 绝对地址或以 `/` 开头的同源路径，去掉末尾斜杠。 */
+/**
+ * 解析 `VITE_API_BASE_URL`：
+ * - 未设置：默认 `http://localhost:8000`（本地开发直连后端）；
+ * - 显式设为空字符串：同源访问 `/api/...`，由部署环境反向代理（web/Dockerfile + nginx.conf 即如此）；
+ * - 以 `/` 开头的同源路径前缀，或 http(s) 绝对地址；均去掉末尾斜杠。
+ */
 export function parseApiBaseUrl(raw: string | undefined): string {
-  const value = raw?.trim();
-  if (!value) return DEFAULT_API_BASE_URL;
+  if (raw === undefined) return DEFAULT_API_BASE_URL;
+  const value = raw.trim();
+  if (!value) return '';
   if (value.startsWith('/')) return value.replace(/\/+$/, '');
   let url: URL;
   try {

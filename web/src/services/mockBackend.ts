@@ -398,6 +398,7 @@ export class MockBackend {
     if (modes.length === 0 || modes.length > 3 || modes.some((mode) => !RAG_MODES.includes(mode))) {
       invalid([{ field: 'modes', message: '需提供 1–3 个合法的检索模式' }]);
     }
+    if (new Set(modes).size !== modes.length) invalid([{ field: 'modes', message: '对比模式不能重复' }]);
     return { query, results: modes.map((mode) => this.answer(query, mode, topK, org)) };
   }
 

@@ -3,22 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { API_MODES, API_MODE_LABELS, isApiMode } from '../../config/env';
 import { describeConnection } from '../../context/connection';
 import { useSession } from '../../context/session';
-import type { ComponentState } from '../../types/api';
+import { COMPONENT_LABELS, COMPONENT_STATES } from '../ui/componentStates';
 import { TONE_STYLES } from '../ui/tone';
-
-const COMPONENT_LABELS: Readonly<Record<string, string>> = {
-  qdrant: 'Qdrant 向量库',
-  fabric_gateway: 'Fabric Gateway',
-  ipfs: 'IPFS 原文存证',
-};
-
-const COMPONENT_STATES: Readonly<Record<ComponentState, { label: string; className: string }>> = {
-  ok: { label: '正常', className: 'bg-brand-50 text-brand-700' },
-  mock: { label: '仿真', className: 'bg-info-50 text-info-700' },
-  degraded: { label: '降级', className: 'bg-warn-50 text-warn-700' },
-  unavailable: { label: '不可用', className: 'bg-alert-50 text-alert-700' },
-  disabled: { label: '未启用', className: 'bg-canvas text-muted' },
-};
 
 const formatTime = (iso: string) => new Date(iso).toLocaleTimeString('zh-CN', { hour12: false });
 
@@ -78,7 +64,7 @@ export function ConnectionBadge() {
             <dt className="text-muted">数据源</dt>
             <dd className="font-medium">{API_MODE_LABELS[apiMode]}</dd>
             <dt className="text-muted">后端地址</dt>
-            <dd className="font-mono text-xs break-all">{apiBaseUrl}</dd>
+            <dd className="font-mono text-xs break-all">{apiBaseUrl || '同源 /api（反向代理）'}</dd>
             {health && (
               <>
                 <dt className="text-muted">服务</dt>

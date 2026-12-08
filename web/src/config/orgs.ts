@@ -8,7 +8,13 @@ export interface OrgProfile extends OrganizationSummary {
   name: string;
   /** 机构简称，如 `医院A`。 */
   alias: string;
+  /** 该机构在 Fabric 网络中的 peer 节点（见 blockchain/network）。 */
+  peer: string;
 }
+
+/** 排序服务节点与共识类型（blockchain/network/configtx/configtx.yaml）。 */
+export const ORDERER = { host: 'orderer.trustrag.com', consensus: 'Raft (etcdraft)' } as const;
+export const CHANNEL = { name: 'ragchannel', chaincode: 'trustrag' } as const;
 
 export const ORG_IDS = ['org1', 'org2', 'org3'] as const satisfies readonly OrgId[];
 
@@ -21,6 +27,7 @@ export const ORGANIZATIONS: Readonly<Record<OrgId, OrgProfile>> = {
     label: 'Org1',
     name: '协和医疗研究院',
     alias: '医院A',
+    peer: 'peer0.org1.trustrag.com',
   },
   org2: {
     org_id: 'org2',
@@ -30,6 +37,7 @@ export const ORGANIZATIONS: Readonly<Record<OrgId, OrgProfile>> = {
     label: 'Org2',
     name: '同济教研联盟',
     alias: '高校B',
+    peer: 'peer0.org2.trustrag.com',
   },
   org3: {
     org_id: 'org3',
@@ -39,6 +47,7 @@ export const ORGANIZATIONS: Readonly<Record<OrgId, OrgProfile>> = {
     label: 'Org3',
     name: '联盟监管审计中心',
     alias: '审计C',
+    peer: 'peer0.org3.trustrag.com',
   },
 };
 
