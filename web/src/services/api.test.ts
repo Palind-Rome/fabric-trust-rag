@@ -87,8 +87,9 @@ describe('数据源模式', () => {
   });
 
   it('auto 回退时内置演示数据同样执行机构权限规则', async () => {
+    const pending = new MockBackend().listDocuments({ status: 'PENDING', limit: 100 }).items[0];
     const { api } = client({ mode: 'auto', fetchImpl: unreachable, orgId: 'org1' });
-    await expect(api.approveDocument('clinical-records-sharing', { version: 1 })).rejects.toMatchObject({
+    await expect(api.approveDocument(pending.doc_id, { version: 1 })).rejects.toMatchObject({
       status: 403,
       code: 'FORBIDDEN',
     });

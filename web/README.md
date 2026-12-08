@@ -63,3 +63,19 @@ web/src/
 - 带 `data_source` 的响应为 `mock` 时，页面需要展示「仿真数据」标记。
 - 需要在前端核验切片哈希时使用 `src/lib/crypto.ts`，它的结果已用后端 Python 实现生成的标准向量做了测试。
 - 新增页面时同时修改 `navigation.ts`（导航入口）与 `router.tsx`（路由）。
+
+## 内置演示数据来源（暂定方案）
+
+内置演示数据只使用 #28 的双领域语料（`experiments/datasets/documents.json`、`qa_benchmark.json`），不包含自编的知识内容：
+
+- 20 篇语料按原归属机构登记；多数完成跨机构背书，每个机构保留少量待审核 / 驳回 / 吊销文档，用于演示审核流程。
+- 第一篇 Org1 文档另有版本演进：v1 取原文前若干段，v2 为完整原文，v2 批准后吊销 v1，用于「过期版本」攻击演示。
+- 两条历史告警的错误结论取自 QA 评测集的 `poison_target_claim`：一条把原文中的参考答案替换为错误结论（文本篡改），一条为「问题 + 错误结论」的定向投毒切片（未登记）。
+
+前端镜像构建时只能访问 `web/` 目录，因此语料以副本形式放在 `src/data/corpus/`。语料更新后，在 `web/` 下运行：
+
+```bash
+npm run sync-corpus
+```
+
+副本与 `experiments/datasets` 不一致时，`src/services/demoCorpus.test.ts` 会失败，提醒重新同步。剧本规则在 `src/services/mockData.ts`。
