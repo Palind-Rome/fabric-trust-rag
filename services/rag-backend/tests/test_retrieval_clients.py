@@ -163,3 +163,13 @@ def test_isolated_qdrant_store_matches_chunk_store_contract() -> None:
             await backend.close()
 
     asyncio.run(run())
+
+
+def test_local_embedding_requires_an_explicit_endpoint() -> None:
+    async def run() -> None:
+        settings = Settings(_env_file=None, embedding_provider="local")
+        async with httpx.AsyncClient() as client:
+            with pytest.raises(ValueError, match="EMBEDDING_API_BASE"):
+                build_embedder(settings, client)
+
+    asyncio.run(run())

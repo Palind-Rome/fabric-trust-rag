@@ -75,6 +75,8 @@ def build_embedder(settings: Settings, client: httpx.AsyncClient) -> Embedder:
         return MockEmbedder()
     if settings.embedding_provider not in PROVIDERS:
         raise ValueError(f"不支持的 EMBEDDING_PROVIDER: {settings.embedding_provider}")
+    if settings.embedding_provider == "local" and not settings.embedding_api_base:
+        raise ValueError("EMBEDDING_PROVIDER=local 时必须显式设置 EMBEDDING_API_BASE")
     base_url = settings.embedding_api_base or settings.llm_api_base
     api_key = settings.embedding_api_key
     if not api_key and base_url == settings.llm_api_base:
