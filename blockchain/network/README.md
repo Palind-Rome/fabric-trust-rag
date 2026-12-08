@@ -41,6 +41,7 @@ docker pull hyperledger/fabric-ca:1.5.23
 cd blockchain/network
 ./network.sh up createChannel
 ./network.sh status
+./network.sh verify
 ```
 
 `status` 会显示四个 CA 容器、三个 Peer、一个 Orderer，以及每个 Peer 看到的 `ragchannel` 区块高度。首次创建通道后高度为 1。
@@ -58,6 +59,7 @@ cd blockchain/network
 | `./network.sh up` | 启动 CA，签发证书，生成通道创世区块，启动 Peer 与 Orderer |
 | `./network.sh up createChannel` | 在 `up` 的基础上创建 `ragchannel` 并让三个 Peer 加入 |
 | `./network.sh createChannel` | 对已经启动的网络创建通道，命令可重复执行 |
+| `./network.sh verify` | 校验机构证书链、NodeOU 与角色属性，并检查连接描述引用的文件 |
 | `./network.sh status` | 查看容器状态、通道高度与 Orderer 通道列表 |
 | `./network.sh down` | 停止全部容器，删除数据卷、证书与通道产物 |
 
@@ -71,9 +73,10 @@ FABRIC_VERSION=2.5.16 FABRIC_CA_VERSION=1.5.23 ./network.sh up createChannel
 
 1. `docker-compose-ca.yaml` 启动四个 Fabric CA，分别服务 Org1、Org2、Org3 与 OrdererOrg。
 2. `generate-crypto.sh` 为每个机构签发管理员证书，再签发 Peer 与 Orderer 的身份证书和 TLS 证书。
-3. `configtxgen` 根据 `configtx/configtx.yaml` 生成 `channel-artifacts/ragchannel.block`。
-4. `docker-compose-network.yaml` 启动三个 Peer 与一个 Raft Orderer。
-5. `create-channel.sh` 通过 `osnadmin` 让 Orderer 加入通道，再让三个 Peer 加入通道并校验通道信息。
+3. `register-identities.sh` 为三机构签发 `contributor`、`reviewer`、`auditor` 角色身份，并把 `role` 属性写入证书。
+4. `configtxgen` 根据 `configtx/configtx.yaml` 生成 `channel-artifacts/ragchannel.block`。
+5. `docker-compose-network.yaml` 启动三个 Peer 与一个 Raft Orderer。
+6. `create-channel.sh` 通过 `osnadmin` 让 Orderer 加入通道，再让三个 Peer 加入通道并校验通道信息。
 
 ## 目录结构
 
@@ -87,10 +90,16 @@ blockchain/network/
 ├── docker/
 │   ├── docker-compose-ca.yaml
 │   └── docker-compose-network.yaml
+├── connection-profiles/
+│   ├── org1.json
+│   ├── org2.json
+│   └── org3.json
 ├── scripts/
 │   ├── env.sh
 │   ├── generate-crypto.sh
-│   └── create-channel.sh
+│   ├── register-identities.sh
+│   ├── create-channel.sh
+│   └── verify-pki.sh
 ├── organizations/          # 运行时生成，已被 .gitignore 忽略
 └── channel-artifacts/      # 运行时生成，已被 .gitignore 忽略
 ```
@@ -117,10 +126,31 @@ blockchain/network/
 | Peer 节点 | `peer` | `organizations/peerOrganizations/<org>.trustrag.com/peers/peer0.<org>.trustrag.com/msp` |
 | Orderer 管理员 | `admin` | `organizations/ordererOrganizations/trustrag.com/users/Admin@trustrag.com/msp` |
 | Orderer 节点 | `orderer` | `organizations/ordererOrganizations/trustrag.com/orderers/orderer.trustrag.com/msp` |
+| 业务角色用户 | `client` | `organizations/peerOrganizations/<org>.trustrag.com/users/<role>@<org>.trustrag.com/msp` |
 
 每个 MSP 目录包含 `cacerts`、`tlscacerts`、`signcerts`、`keystore` 与 `config.yaml`。Peer 与 Orderer 的 TLS 证书位于各自节点目录下的 `tls/`，其中 `tls/ca.crt` 是签发该证书的 CA 根证书。
 
-`services/fabric-gateway` 在 `live` 模式下可以直接读取上述目录加载 MSP 与 TLS 身份。后续任务会在此基础上签发 `contributor`、`reviewer`、`auditor` 角色身份，并导出连接描述文件。
+业务角色身份使用 `client` OU，并在证书扩展 `1.2.3.4.5.6.7.8.1` 中携带 `role` 属性，链码可以通过 `GetAttributeValue("role")` 读取。
+
+| 组织 | 身份 | 角色 |
+| --- | --- | --- |
+| Org1 | `contributor` | `contributor` |
+| Org2 | `contributor` | `contributor` |
+| Org2 | `reviewer` | `reviewer` |
+| Org3 | `reviewer` | `reviewer` |
+| Org3 | `auditor` | `auditor` |
+
+## 连接描述
+
+`connection-profiles/` 为 `services/fabric-gateway` 提供三份连接描述，字段与路径解析规则见 [connection-profiles/README.md](connection-profiles/README.md)。
+
+每份描述包含 Peer 地址、Orderer 地址、TLS 根证书、业务角色与身份目录。Gateway 从身份的 `mspDir/signcerts` 读取签名证书，从 `mspDir/keystore` 读取私钥，即可加载 X.509 身份。
+
+```sh
+export FABRIC_MODE=live
+export FABRIC_ORG_PROFILE=connection-profiles/org2.json
+export FABRIC_IDENTITY=reviewer
+```
 
 ## 常见问题
 

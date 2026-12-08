@@ -1,0 +1,27 @@
+{
+  "name": "org1",
+  "mspId": "Org1MSP",
+  "domain": "org1.trustrag.com",
+  "roles": ["contributor"],
+  "channel": "ragchannel",
+  "chaincode": "trustrag",
+  "baseDir": "blockchain/network",
+  "defaultIdentity": "contributor",
+  "peer": {
+    "endpoint": "localhost:7051",
+    "hostAlias": "peer0.org1.trustrag.com",
+    "tlsRootCert": "organizations/peerOrganizations/org1.trustrag.com/peers/peer0.org1.trustrag.com/tls/ca.crt"
+  },
+  "orderer": {
+    "endpoint": "localhost:7050",
+    "hostAlias": "orderer.trustrag.com",
+    "tlsRootCert": "organizations/ordererOrganizations/trustrag.com/orderers/orderer.trustrag.com/tls/ca.crt"
+  },
+  "identities": [
+    {
+      "name": "contributor",
+      "role": "contributor",
+      "mspDir": "organizations/peerOrganizations/org1.trustrag.com/users/contributor@org1.trustrag.com/msp"
+    }
+  ]
+}

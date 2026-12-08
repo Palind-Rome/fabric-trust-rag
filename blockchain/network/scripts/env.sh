@@ -68,6 +68,25 @@ org_domain() {
   esac
 }
 
+org_roles() {
+  case "$1" in
+    org1) echo "contributor" ;;
+    org2) echo "contributor reviewer" ;;
+    org3) echo "reviewer auditor" ;;
+    *) fatal "未知组织: $1" ;;
+  esac
+}
+
+role_user_dir() {
+  local org="$1" role="$2" domain
+  domain="$(org_domain "$org")"
+  echo "$(org_root "$org")/users/${role}@${domain}"
+}
+
+role_secret() {
+  echo "${1}pw"
+}
+
 org_root() {
   case "$1" in
     orderer) echo "${ORGS_DIR}/ordererOrganizations/${DOMAIN}" ;;

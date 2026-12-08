@@ -12,6 +12,7 @@ usage() {
 命令:
   up [createChannel]  启动 CA、Peer 与 Orderer，可选创建通道
   createChannel       在已启动的网络中创建通道 ${CHANNEL_NAME}
+  verify              校验机构证书链、角色属性与连接描述
   status              查看容器、通道与区块高度
   down                停止容器并删除本地产物
 
@@ -88,6 +89,7 @@ up_network() {
   check_ports
   mkdir -p "$ORGS_DIR" "$ARTIFACTS_DIR"
   bash "${SCRIPT_DIR}/scripts/generate-crypto.sh"
+  bash "${SCRIPT_DIR}/scripts/register-identities.sh"
   generate_artifacts
 
   log "启动 Peer 与 Orderer 容器"
@@ -131,6 +133,11 @@ status_network() {
   fi
 }
 
+verify_network() {
+  require_cmd openssl
+  bash "${SCRIPT_DIR}/scripts/verify-pki.sh"
+}
+
 clean_generated() {
   case "$ORGS_DIR" in
     "${NETWORK_DIR}"/*) ;;
@@ -153,6 +160,9 @@ case "${1:-}" in
     ;;
   createChannel)
     create_channel
+    ;;
+  verify)
+    verify_network
     ;;
   status)
     status_network
