@@ -11,18 +11,25 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.deps import (
+    AlertReaderProtocol,
     DocumentService,
     NullOverviewStatsProvider,
     OverviewStatsProvider,
+    RagEngineProtocol,
+    UnavailableAlertReader,
     UnavailableDocumentService,
+    UnavailableRagEngine,
 )
 from app.api.errors import AppError
 from app.api.routes_attacks import router as attacks_router
+from app.api.routes_audit import router as audit_router
 from app.api.routes_documents import router as documents_router
 from app.api.routes_health import router as health_router
-from app.attack.chunk_store import ChunkStore, InMemoryChunkStore, seed_demo_chunks
+from app.api.routes_rag import router as rag_router
+from app.attack.chunk_store import ChunkStore
 from app.attack.simulator import AttackSimulator, UnavailableAttackSimulator
 from app.config import Settings, get_settings
+from app.mocks.backend import build_mock_backend
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +61,11 @@ OPENAPI_TAGS = [
     {"name": "系统与联盟总览", "description": "健康检查与联盟运行总览统计。"},
     {"name": "多机构知识治理", "description": "知识文档登记、背书审核、版本历史与吊销。"},
     {"name": "一键投毒攻击模拟", "description": "4 类投毒攻击注入、切片 Diff 对比与一键恢复。"},
+    {
+        "name": "三模式 RAG 问答",
+        "description": "traditional / basic_blockchain / trusted 单模式与同屏对比问答。",
+    },
+    {"name": "审计告警与实验指标", "description": "链上投毒拦截告警时间线与实验评测指标。"},
 ]
 
 
@@ -126,8 +138,6 @@ def _build_attack_simulator(
     """Wire the poisoning attack simulator for the configured runtime mode."""
     if attack_store is not None:
         return AttackSimulator(attack_store, data_source=settings.fabric_mode)
-    if settings.fabric_mode == "mock":
-        return AttackSimulator(InMemoryChunkStore(seed_demo_chunks()), data_source="mock")
     return UnavailableAttackSimulator(
         reason="真实 Qdrant 向量库与链上治理尚未接入，投毒模拟接口暂不可用",
         required_issue="#16",
@@ -140,21 +150,34 @@ def create_app(
     document_service: DocumentService | None = None,
     overview_stats_provider: OverviewStatsProvider | None = None,
     attack_store: ChunkStore | None = None,
+    rag_engine: RagEngineProtocol | None = None,
+    alert_reader: AlertReaderProtocol | None = None,
 ) -> FastAPI:
     """Build the FastAPI application.
 
+    In ``mock`` mode every dependency defaults to the in-memory implementation
+    from :mod:`app.mocks`, so the whole backend runs offline. In ``live`` mode
+    any dependency that is not injected falls back to a fail-fast placeholder
+    returning ``503 DEPENDENCY_UNAVAILABLE`` instead of fabricating data.
+
     Args:
         settings: Optional settings override, mostly used by tests.
-        document_service: Knowledge ingestion/governance implementation; a
-            fail-fast placeholder is used until #15 and #10 are merged.
-        overview_stats_provider: Overview counter source; defaults to zeroed
-            counters flagged as ``degraded``.
-        attack_store: Chunk store backing the poisoning attack simulator. When
-            omitted, ``mock`` mode uses an in-memory demo corpus while ``live``
-            mode fails fast until #16 provides the real Qdrant store.
+        document_service: Knowledge ingestion/governance implementation.
+        overview_stats_provider: Overview counter source.
+        attack_store: Chunk store backing the poisoning attack simulator.
+        rag_engine: Three-mode RAG engine.
+        alert_reader: On-chain tamper alert reader.
     """
     cfg = settings if settings is not None else get_settings()
     _configure_logging(cfg)
+
+    backend = build_mock_backend() if cfg.fabric_mode == "mock" else None
+    if backend is not None:
+        document_service = document_service or backend.document_service
+        overview_stats_provider = overview_stats_provider or backend.overview_stats_provider
+        attack_store = attack_store or backend.chunk_store
+        rag_engine = rag_engine or backend.rag_engine
+        alert_reader = alert_reader or backend.alert_reader
 
     app = FastAPI(
         title=cfg.app_name,
@@ -174,6 +197,14 @@ def create_app(
     )
     app.state.overview_stats_provider = overview_stats_provider or NullOverviewStatsProvider()
     app.state.attack_simulator = _build_attack_simulator(cfg, attack_store)
+    app.state.rag_engine = rag_engine or UnavailableRagEngine(
+        reason="真实向量库、验真中间件与 RAG 引擎尚未接入，问答接口暂不可用",
+        required_issue="#16, #17, #18",
+    )
+    app.state.alert_reader = alert_reader or UnavailableAlertReader(
+        reason="Fabric Gateway 告警查询客户端尚未接入，审计接口暂不可用",
+        required_issue="#10",
+    )
 
     app.add_middleware(
         CORSMiddleware,
@@ -189,6 +220,8 @@ def create_app(
     app.include_router(health_router, prefix=cfg.api_v1_prefix)
     app.include_router(documents_router, prefix=cfg.api_v1_prefix)
     app.include_router(attacks_router, prefix=cfg.api_v1_prefix)
+    app.include_router(rag_router, prefix=cfg.api_v1_prefix)
+    app.include_router(audit_router, prefix=cfg.api_v1_prefix)
 
     logger.info(
         "RAG 后端已初始化：mode=%s qdrant=%s ipfs=%s",

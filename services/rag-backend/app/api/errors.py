@@ -63,6 +63,13 @@ class ConflictError(AppError):
     code = "CONFLICT"
 
 
+class ForbiddenError(AppError):
+    """The acting organization lacks the required role for this operation."""
+
+    status_code = 403
+    code = "FORBIDDEN"
+
+
 class DependencyUnavailableError(AppError):
     """A required downstream component is not wired up yet or is unreachable.
 
@@ -72,3 +79,10 @@ class DependencyUnavailableError(AppError):
 
     status_code = 503
     code = "DEPENDENCY_UNAVAILABLE"
+
+
+class DataIntegrityError(AppError):
+    """A server-side data artefact (e.g. experiment summary) is corrupt."""
+
+    status_code = 500
+    code = "DATA_INTEGRITY_ERROR"

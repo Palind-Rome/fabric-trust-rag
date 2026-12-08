@@ -347,7 +347,9 @@ class RagCompareRequest(StrictRequestModel):
 
     query: str = Field(min_length=1, max_length=2000)
     modes: list[RagMode] = Field(
-        default_factory=lambda: ["traditional", "basic_blockchain", "trusted"]
+        default_factory=lambda: ["traditional", "basic_blockchain", "trusted"],
+        min_length=1,
+        max_length=3,
     )
     top_k: int = Field(default=5, ge=1, le=50)
 
