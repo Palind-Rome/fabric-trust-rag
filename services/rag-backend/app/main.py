@@ -17,8 +17,11 @@ from app.api.deps import (
     UnavailableDocumentService,
 )
 from app.api.errors import AppError
+from app.api.routes_attacks import router as attacks_router
 from app.api.routes_documents import router as documents_router
 from app.api.routes_health import router as health_router
+from app.attack.chunk_store import ChunkStore, InMemoryChunkStore, seed_demo_chunks
+from app.attack.simulator import AttackSimulator, UnavailableAttackSimulator
 from app.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -50,6 +53,7 @@ API_DESCRIPTION = """
 OPENAPI_TAGS = [
     {"name": "系统与联盟总览", "description": "健康检查与联盟运行总览统计。"},
     {"name": "多机构知识治理", "description": "知识文档登记、背书审核、版本历史与吊销。"},
+    {"name": "一键投毒攻击模拟", "description": "4 类投毒攻击注入、切片 Diff 对比与一键恢复。"},
 ]
 
 
@@ -116,11 +120,26 @@ def _register_exception_handlers(app: FastAPI) -> None:
         )
 
 
+def _build_attack_simulator(
+    settings: Settings, attack_store: ChunkStore | None
+) -> AttackSimulator | UnavailableAttackSimulator:
+    """Wire the poisoning attack simulator for the configured runtime mode."""
+    if attack_store is not None:
+        return AttackSimulator(attack_store, data_source=settings.fabric_mode)
+    if settings.fabric_mode == "mock":
+        return AttackSimulator(InMemoryChunkStore(seed_demo_chunks()), data_source="mock")
+    return UnavailableAttackSimulator(
+        reason="真实 Qdrant 向量库与链上治理尚未接入，投毒模拟接口暂不可用",
+        required_issue="#16",
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     document_service: DocumentService | None = None,
     overview_stats_provider: OverviewStatsProvider | None = None,
+    attack_store: ChunkStore | None = None,
 ) -> FastAPI:
     """Build the FastAPI application.
 
@@ -130,6 +149,9 @@ def create_app(
             fail-fast placeholder is used until #15 and #10 are merged.
         overview_stats_provider: Overview counter source; defaults to zeroed
             counters flagged as ``degraded``.
+        attack_store: Chunk store backing the poisoning attack simulator. When
+            omitted, ``mock`` mode uses an in-memory demo corpus while ``live``
+            mode fails fast until #16 provides the real Qdrant store.
     """
     cfg = settings if settings is not None else get_settings()
     _configure_logging(cfg)
@@ -151,6 +173,7 @@ def create_app(
         required_issue="#15, #10",
     )
     app.state.overview_stats_provider = overview_stats_provider or NullOverviewStatsProvider()
+    app.state.attack_simulator = _build_attack_simulator(cfg, attack_store)
 
     app.add_middleware(
         CORSMiddleware,
@@ -165,6 +188,7 @@ def create_app(
 
     app.include_router(health_router, prefix=cfg.api_v1_prefix)
     app.include_router(documents_router, prefix=cfg.api_v1_prefix)
+    app.include_router(attacks_router, prefix=cfg.api_v1_prefix)
 
     logger.info(
         "RAG 后端已初始化：mode=%s qdrant=%s ipfs=%s",

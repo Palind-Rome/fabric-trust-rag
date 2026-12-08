@@ -271,15 +271,20 @@ class AttackSimulateRequest(StrictRequestModel):
 
 
 class ChunkDiff(ContractModel):
-    """Before/after snapshot of one poisoned chunk."""
+    """Before/after snapshot of one poisoned chunk.
+
+    ``original_*`` is ``None`` for chunks that the attack inserted from scratch
+    (unapproved injection, stale re-injection, targeted poisoning), because such
+    chunks have no on-chain original to diff against.
+    """
 
     chunk_id: str
     doc_id: str
     version: int
     chunk_index: int
-    original_text: str
+    original_text: str | None = None
     poisoned_text: str
-    original_hash: str
+    original_hash: str | None = None
     poisoned_hash: str
 
 
@@ -291,6 +296,7 @@ class AttackSimulateResponse(ContractModel):
     poisoned_chunk_count: int
     total_chunk_count: int
     diffs: list[ChunkDiff]
+    data_source: RuntimeMode
     applied_at: datetime
 
 
@@ -302,7 +308,7 @@ class PoisonedChunkSummary(ContractModel):
     version: int
     chunk_index: int
     attack_type: AttackType
-    original_hash: str
+    original_hash: str | None = None
     poisoned_hash: str
 
 
@@ -314,6 +320,7 @@ class AttackStatusResponse(ContractModel):
     poison_ratio: float
     poisoned_chunks: list[PoisonedChunkSummary]
     attack_types: list[AttackType]
+    data_source: RuntimeMode
 
 
 class AttackResetResponse(ContractModel):

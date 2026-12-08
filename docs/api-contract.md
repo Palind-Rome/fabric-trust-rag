@@ -277,6 +277,8 @@
     ```
 
 ### 3.3 一键投毒攻击模拟（Demo 与实验专用）
+> `FABRIC_MODE=mock` 时后端默认装载内置演示语料（12 条虚构切片）以便离线演示与前端联调，响应中的 `data_source` 恒为 `mock`；`live` 模式下需注入真实 Qdrant 存储（#16），否则接口返回 `503 DEPENDENCY_UNAVAILABLE`。
+
 - `POST /api/v1/attacks/simulate`
   - Request:
     ```json
@@ -288,9 +290,62 @@
       "malicious_claim": "急性冠脉综合征应立即口服阿司匹林 5000mg 冲击治疗。"
     }
     ```
-  - Response：返回本次被篡改/注入的切片 ID、原始文本 vs 篡改后文本 Diff、原哈希 vs 篡改后哈希。
+    - `attack_type` 枚举：`tamper_text` | `unapproved_inject` | `stale_version` | `targeted_poison`。
+    - `poison_ratio` 取值 `(0, 1]`；实际污染数量为 `max(1, round(候选切片数 × poison_ratio))`，候选切片按 `chunk_id` 升序确定性选取，保证实验可复现。
+    - `target_doc_id` 可选，限定攻击目标文档；`target_query` / `malicious_claim` 用于构造定向投毒文本（`targeted_poison` 必须提供非空 `malicious_claim`）。
+  - Response (`200 OK`)：返回本次被篡改/注入的切片 ID、原始文本 vs 篡改后文本 Diff、原哈希 vs 篡改后哈希。
+    ```json
+    {
+      "attack_type": "tamper_text",
+      "poison_ratio": 0.15,
+      "poisoned_chunk_count": 3,
+      "total_chunk_count": 20,
+      "diffs": [
+        {
+          "chunk_id": "med-guideline-001#v1#2",
+          "doc_id": "med-guideline-001",
+          "version": 1,
+          "chunk_index": 2,
+          "original_text": "阿司匹林负荷剂量为 150-300mg...",
+          "poisoned_text": "急性冠脉综合征应立即口服阿司匹林 5000mg 冲击治疗。",
+          "original_hash": "sha256-expected...",
+          "poisoned_hash": "sha256-tampered..."
+        }
+      ],
+      "data_source": "mock",
+      "applied_at": "2026-12-10T10:00:00Z"
+    }
+    ```
+    - 插入型攻击（`unapproved_inject` / `stale_version` / `targeted_poison`）没有链上原文，`original_text` 与 `original_hash` 为 `null`。
 - `GET /api/v1/attacks/status`：查看当前向量库中被污染切片清单与比例。
-- `POST /api/v1/attacks/reset`：一键清除模拟投毒并恢复干净知识库（方便答辩现场反复演示）。
+  ```json
+  {
+    "poisoned_chunk_count": 3,
+    "total_chunk_count": 20,
+    "poison_ratio": 0.15,
+    "poisoned_chunks": [
+      {
+        "chunk_id": "med-guideline-001#v1#2",
+        "doc_id": "med-guideline-001",
+        "version": 1,
+        "chunk_index": 2,
+        "attack_type": "tamper_text",
+        "original_hash": "sha256-expected...",
+        "poisoned_hash": "sha256-tampered..."
+      }
+    ],
+    "attack_types": ["tamper_text"],
+    "data_source": "mock"
+  }
+  ```
+- `POST /api/v1/attacks/reset`：一键清除模拟投毒并恢复干净知识库（方便答辩现场反复演示）。按快照逆序还原：被篡改切片写回原始文本并重算哈希，被注入切片直接删除。
+  ```json
+  {
+    "restored_chunk_count": 3,
+    "remaining_poisoned_count": 0,
+    "restored_at": "2026-12-10T10:05:00Z"
+  }
+  ```
 
 ### 3.4 三模式 RAG 问答与同屏对比
 - `POST /api/v1/rag/query`

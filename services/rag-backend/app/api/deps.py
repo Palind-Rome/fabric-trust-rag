@@ -14,6 +14,10 @@ from fastapi import Depends, Header, Request
 
 from app.api.errors import DependencyUnavailableError
 from app.api.schemas import (
+    AttackResetResponse,
+    AttackSimulateRequest,
+    AttackSimulateResponse,
+    AttackStatusResponse,
     DocumentActionResponse,
     DocumentApproveRequest,
     DocumentCreateRequest,
@@ -97,6 +101,16 @@ class OverviewStatsProvider(Protocol):
     async def snapshot(self) -> OverviewStats: ...
 
 
+class AttackSimulatorProtocol(Protocol):
+    """Applies and reverts poisoning attacks against the vector store."""
+
+    async def simulate(self, payload: AttackSimulateRequest) -> AttackSimulateResponse: ...
+
+    async def status(self) -> AttackStatusResponse: ...
+
+    async def reset(self) -> AttackResetResponse: ...
+
+
 class UnavailableDocumentService:
     """Placeholder that fails fast until the knowledge pipeline is wired up."""
 
@@ -168,5 +182,14 @@ def get_overview_stats_provider(request: Request) -> OverviewStatsProvider:
     return provider
 
 
+def get_attack_simulator(request: Request) -> AttackSimulatorProtocol:
+    """Return the poisoning attack simulator bound to the application state."""
+    simulator = getattr(request.app.state, "attack_simulator", None)
+    if simulator is None:
+        raise RuntimeError("attack_simulator is not configured on the application state")
+    return simulator
+
+
 DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
 OverviewStatsDep = Annotated[OverviewStatsProvider, Depends(get_overview_stats_provider)]
+AttackSimulatorDep = Annotated[AttackSimulatorProtocol, Depends(get_attack_simulator)]
