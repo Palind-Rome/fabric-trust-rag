@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+/*
+ * 视觉系统：深墨绿 + 暖白底，与投毒实验室页面（AttackLabPage.css）同一色系。
+ * 绿色代表可信 / 通过，珊瑚橙代表篡改 / 告警，琥珀代表待定 / 仿真，蓝色用于信息与焦点。
+ */
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+
+  --color-canvas: #f5f6f1;
+  --color-surface: #ffffff;
+  --color-ink: #172d2a;
+  --color-muted: #50645e;
+  --color-line: #ccd8d0;
+  --color-line-soft: #e3e9e4;
+
+  --color-night-950: #0a1b18;
+  --color-night-900: #0e2420;
+  --color-night-800: #153c34;
+  --color-night-700: #1f4d43;
+  --color-night-200: #b9cdc5;
+  --color-night-300: #8fb0a5;
+
+  --color-brand-50: #edf6ed;
+  --color-brand-100: #d5ebda;
+  --color-brand-300: #7fd1a8;
+  --color-brand-500: #1f8a5f;
+  --color-brand-600: #126045;
+  --color-brand-700: #0d4a35;
+
+  --color-alert-50: #fdf0ea;
+  --color-alert-200: #f6c3ad;
+  --color-alert-500: #d9653b;
+  --color-alert-700: #9c3a17;
+
+  --color-warn-50: #fbf4e4;
+  --color-warn-200: #efd9a6;
+  --color-warn-500: #c08a1e;
+  --color-warn-700: #6f500e;
+
+  --color-info-50: #ebf2f9;
+  --color-info-200: #bcd3ea;
+  --color-info-500: #3775b3;
+  --color-info-700: #23507d;
+
+  --color-org1: #0f8a7a;
+  --color-org2: #3775b3;
+  --color-org3: #b07a1c;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-info-500);
+    outline-offset: 2px;
+  }
+}
