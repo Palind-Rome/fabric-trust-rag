@@ -98,6 +98,8 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     llm_model: str = "gpt-4o-mini"
     embedding_provider: str = "mock"
+    embedding_api_base: str | None = None
+    embedding_api_key: str | None = None
     embedding_model: str = "BAAI/bge-small-zh-v1.5"
 
     default_org_id: OrgId = "org1"
