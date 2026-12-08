@@ -50,6 +50,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/fabric/documents/{doc_id}/reject", s.handleRejectDocument)
 	s.mux.HandleFunc("POST /api/fabric/documents/{doc_id}/revoke", s.handleRevokeDocument)
 	s.mux.HandleFunc("POST /api/fabric/verify/batch", s.handleVerifyBatch)
+	s.mux.HandleFunc("GET /api/fabric/blocks/status", s.handleBlockStatus)
 	s.mux.HandleFunc("GET /api/fabric/alerts", s.handleListAlerts)
 	s.mux.HandleFunc("POST /api/fabric/alerts", s.handleCreateAlert)
 }
@@ -331,6 +332,15 @@ func (s *Server) handleVerifyBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleBlockStatus(w http.ResponseWriter, r *http.Request) {
+	status, err := s.ledger.BlockStatus(r.Context())
+	if err != nil {
+		writeLedgerError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
 }
 
 func (s *Server) handleCreateAlert(w http.ResponseWriter, r *http.Request) {

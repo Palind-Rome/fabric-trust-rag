@@ -158,6 +158,21 @@ func (m *MockLedger) Health(_ context.Context) (HealthInfo, error) {
 	}, nil
 }
 
+// BlockStatus returns current block/tx counters; the plain mock ledger has no cache.
+func (m *MockLedger) BlockStatus(_ context.Context) (BlockStatus, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return BlockStatus{
+		Mode:        "mock",
+		Channel:     m.channel,
+		Chaincode:   m.chaincode,
+		BlockHeight: m.blockHeight,
+		TxCount:     m.txCounter,
+		Cache:       CacheStatus{Enabled: false},
+		Timestamp:   time.Now().UTC(),
+	}, nil
+}
+
 // RegisterDocument validates and commits a new document version in PENDING status.
 func (m *MockLedger) RegisterDocument(_ context.Context, in RegisterDocumentInput) (DocumentRecord, error) {
 	docID := strings.TrimSpace(in.DocID)

@@ -15,6 +15,8 @@ type Ledger interface {
 	RejectDocument(ctx context.Context, in GovernanceActionInput) (DocumentRecord, error)
 	RevokeDocument(ctx context.Context, in GovernanceActionInput) (DocumentRecord, error)
 	VerifyBatch(ctx context.Context, in VerifyBatchInput) (VerifyBatchResponse, error)
+	// BlockStatus exposes current block/tx counters and verification cache stats.
+	BlockStatus(ctx context.Context) (BlockStatus, error)
 	RecordAlert(ctx context.Context, in CreateAlertInput) (AlertRecord, error)
 	ListAlerts(ctx context.Context) ([]AlertRecord, error)
 }

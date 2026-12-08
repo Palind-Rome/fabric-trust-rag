@@ -119,6 +119,7 @@
     }
     ```
   - 异常原因枚举 `reason`: `OK` | `HASH_MISMATCH` | `UNREGISTERED` | `NOT_APPROVED` | `REVOKED_OR_STALE` | `CHUNK_INDEX_OUT_OF_RANGE`。
+  - `cache_hit` 为 `true` 仅当**本批全部切片**均由网关本地缓存命中；混合命中按 `false` 计。`verify_latency_ms` 为网关侧实测耗时（含缓存查找与回源验真）。缓存只复用 `reason=OK` 的结果，篡改/未审/过期切片始终回源链上复核。
 
 ### 2.6 投毒告警存证与审计查询
 - `POST /api/fabric/alerts`
@@ -136,6 +137,65 @@
     }
     ```
 - `GET /api/fabric/alerts`（按时间倒序返回链上全部投毒拦截告警记录）
+
+### 2.7 区块状态与验真缓存监控
+- `GET /api/fabric/blocks/status`：返回当前区块/交易计数与验真缓存运行状态，供实验模块计算 Fabric 读写 TPS 与缓存命中率。
+  ```json
+  {
+    "mode": "mock",
+    "channel": "ragchannel",
+    "chaincode": "trustrag",
+    "block_height": 18,
+    "tx_count": 18,
+    "cache": {
+      "enabled": true,
+      "capacity": 256,
+      "entries": 12,
+      "hits": 480,
+      "misses": 32,
+      "hit_rate": 0.9375,
+      "invalidations": 2,
+      "ttl_ms": 5000
+    },
+    "timestamp": "2026-12-10T10:00:00Z"
+  }
+  ```
+  - `tx_count` 为累计提交交易数；`block_height` 为当前区块高度（本仿真账本一笔交易一个区块）。
+  - `cache.invalidations` 为文档登记/审核/拒绝/吊销触发的主动失效次数；`hit_rate = hits / (hits + misses)`。
+  - 网关通过 `VERIFY_CACHE_ENABLED`（默认 `false`）、`VERIFY_CACHE_CAPACITY`（默认 `256`）与 `VERIFY_CACHE_TTL`（默认 `5s`）配置缓存；`ttl_ms` 如实反映当前配置。
+
+### 2.8 网关并发压测工具输出契约
+- `go run ./cmd/bench`（在 `services/fabric-gateway/` 下执行）默认启动进程内双场景（`direct` 直连账本 vs `cached` 开启缓存），各场景并发请求 `/api/fabric/verify/batch` 并输出 JSON 报告到 stdout（可用 `-out` 写文件，人类可读摘要写 stderr）。
+- 关键参数：`-concurrency`（默认 8）、`-requests`（默认 500/场景）、`-warmup`（默认 20）、`-items`（默认 8）、`-cache-ttl`、`-cache-capacity`；`-url` 可改为压测外部已运行的网关，此时用 `-cache` 标记该网关是否已开启缓存。
+- JSON 结构（实验模块 `experiments/benchmarks/run_perf_bench.py` 按此读取）：
+  ```json
+  {
+    "generated_at": "2026-12-10T10:00:00Z",
+    "mode": "in-process-mock",
+    "concurrency": 8,
+    "requests_per_scenario": 500,
+    "items_per_request": 8,
+    "scenarios": {
+      "direct": {
+        "cache_enabled": false,
+        "requests": 500,
+        "concurrency": 8,
+        "errors": 0,
+        "tps": 1234.5,
+        "avg_latency_ms": 6.4,
+        "p50_ms": 5.9,
+        "p95_ms": 9.8,
+        "p99_ms": 12.1,
+        "cache_hit_requests": 0,
+        "cache_hit_rate": 0.0
+      },
+      "cached": { "cache_enabled": true, "tps": 4321.0, "p50_ms": 1.8, "p95_ms": 3.2, "p99_ms": 4.5 }
+    },
+    "speedup": { "tps_ratio": 3.5, "p50_ratio": 3.27, "p95_ratio": 3.06, "p99_ratio": 2.69 }
+  }
+  ```
+  - 延迟单位统一为毫秒；`tps = requests / 总耗时`。`speedup` 中 `tps_ratio = cached/direct`（越大越好），`pXX_ratio = direct/cached`（越大表示缓存后延迟下降越多）。
+  - `mode` 枚举：`in-process-mock`（本地可复现对比）| `external`（真实网关压测）。**`in-process-mock` 属于仿真数据，禁止当作 live 实验结果**。
 
 ---
 

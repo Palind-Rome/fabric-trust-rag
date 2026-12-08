@@ -227,6 +227,18 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
 
+  /api/fabric/blocks/status:
+    get:
+      tags: [Fabric Gateway]
+      summary: 查询区块/交易计数与检索期验真缓存状态
+      responses:
+        "200":
+          description: 区块状态与缓存统计
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricBlockStatusResponse"
+
   /api/fabric/alerts:
     get:
       tags: [Fabric Gateway]
@@ -673,6 +685,32 @@ components:
         orgs:
           type: array
           items: { $ref: "#/components/schemas/MspId" }
+
+    FabricCacheStatus:
+      type: object
+      description: 检索期验真缓存运行状态（由 VERIFY_CACHE_* 环境变量控制）
+      required: [enabled, capacity, entries, hits, misses, hit_rate, invalidations, ttl_ms]
+      properties:
+        enabled: { type: boolean }
+        capacity: { type: integer, minimum: 0 }
+        entries: { type: integer, minimum: 0 }
+        hits: { type: integer, minimum: 0 }
+        misses: { type: integer, minimum: 0 }
+        hit_rate: { type: number, minimum: 0, maximum: 1 }
+        invalidations: { type: integer, minimum: 0 }
+        ttl_ms: { type: integer, minimum: 0 }
+
+    FabricBlockStatusResponse:
+      type: object
+      required: [mode, channel, chaincode, block_height, tx_count, cache, timestamp]
+      properties:
+        mode: { $ref: "#/components/schemas/RuntimeMode" }
+        channel: { type: string }
+        chaincode: { type: string }
+        block_height: { type: integer, minimum: 0 }
+        tx_count: { type: integer, minimum: 0 }
+        cache: { $ref: "#/components/schemas/FabricCacheStatus" }
+        timestamp: { type: string, format: date-time }
 
     FabricVoteRecord:
       type: object

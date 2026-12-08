@@ -26,3 +26,18 @@ FABRIC_MODE=mock go run ./cmd/server
 | `FABRIC_CHANNEL` | `ragchannel` | Hyperledger Fabric 通道名 |
 | `FABRIC_CHAINCODE` | `trustrag` | 链码名称 |
 | `MOCK_LEDGER_FILE` | （空） | 可选 JSON 文件路径；设置后 `mock` 账本重启自动持久化恢复 |
+| `VERIFY_CACHE_ENABLED` | `false` | 开启检索期批量验真缓存（仅缓存 `OK` 结果；文档写操作自动全量失效） |
+| `VERIFY_CACHE_CAPACITY` | `256` | LRU 缓存条目上限，必须 ≥ 1 |
+| `VERIFY_CACHE_TTL` | `5s` | 缓存 TTL（Go duration 格式），必须 > 0 |
+
+## 并发压测
+
+```bash
+# 进程内启动直连 / 缓存两个场景，输出 JSON 报告供实验模块读取
+go run ./cmd/bench -concurrency 16 -requests 500 -out bench.json
+
+# 压测外部已开启缓存的网关
+go run ./cmd/bench -url http://127.0.0.1:8080 -cache -out bench-live.json
+```
+
+报告含每场景 TPS、平均延迟与 P50/P95/P99，以及 `speedup` 对比字段，结构见 [统一接口契约 §2.8](../../docs/api-contract.md#28-网关并发压测工具输出契约)。默认模式为本地仿真，不可作为 live 实验结果；内存账本查询本身极快，缓存收益主要出现在 live 模式或高延迟账本场景。
