@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     ipfs_enabled: bool = False
     ipfs_api_url: str = "http://localhost:5001"
 
+    #: Optional override for ``experiments/outputs/summary.json``; auto-detected
+    #: from the repository root when empty.
+    experiments_summary_path: str = ""
+
     llm_provider: str = "mock"
     llm_api_base: str = "https://api.openai.com/v1"
     llm_api_key: str | None = None

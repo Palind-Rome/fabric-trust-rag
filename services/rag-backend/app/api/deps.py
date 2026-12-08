@@ -14,6 +14,7 @@ from fastapi import Depends, Header, Request
 
 from app.api.errors import DependencyUnavailableError
 from app.api.schemas import (
+    AlertRecord,
     AttackResetResponse,
     AttackSimulateRequest,
     AttackSimulateResponse,
@@ -28,6 +29,10 @@ from app.api.schemas import (
     DocumentStatus,
     DocumentSummary,
     OverviewStats,
+    RagCompareRequest,
+    RagCompareResponse,
+    RagQueryRequest,
+    RagQueryResponse,
 )
 from app.config import OrgId, Settings, get_settings
 
@@ -111,6 +116,20 @@ class AttackSimulatorProtocol(Protocol):
     async def reset(self) -> AttackResetResponse: ...
 
 
+class RagEngineProtocol(Protocol):
+    """Three-mode RAG question answering engine."""
+
+    async def query(self, payload: RagQueryRequest) -> RagQueryResponse: ...
+
+    async def compare(self, payload: RagCompareRequest) -> RagCompareResponse: ...
+
+
+class AlertReaderProtocol(Protocol):
+    """Reads tamper alerts recorded on chain."""
+
+    async def list_alerts(self) -> tuple[list[AlertRecord], int]: ...
+
+
 class UnavailableDocumentService:
     """Placeholder that fails fast until the knowledge pipeline is wired up."""
 
@@ -166,6 +185,45 @@ class NullOverviewStatsProvider:
         return OverviewStats(degraded=True)
 
 
+class UnavailableRagEngine:
+    """Placeholder that fails fast until #16 / #17 / #18 are merged."""
+
+    def __init__(self, *, reason: str, required_issue: str) -> None:
+        self._reason = reason
+        self._required_issue = required_issue
+
+    def _fail(self) -> NoReturn:
+        raise DependencyUnavailableError(
+            self._reason,
+            component="rag-engine",
+            required_issue=self._required_issue,
+        )
+
+    async def query(self, payload: RagQueryRequest) -> RagQueryResponse:
+        self._fail()
+
+    async def compare(self, payload: RagCompareRequest) -> RagCompareResponse:
+        self._fail()
+
+
+class UnavailableAlertReader:
+    """Placeholder that fails fast until the Fabric Gateway client is wired up."""
+
+    def __init__(self, *, reason: str, required_issue: str) -> None:
+        self._reason = reason
+        self._required_issue = required_issue
+
+    def _fail(self) -> NoReturn:
+        raise DependencyUnavailableError(
+            self._reason,
+            component="fabric-gateway",
+            required_issue=self._required_issue,
+        )
+
+    async def list_alerts(self) -> tuple[list[AlertRecord], int]:
+        self._fail()
+
+
 def get_document_service(request: Request) -> DocumentService:
     """Return the knowledge service bound to the application state."""
     service = getattr(request.app.state, "document_service", None)
@@ -190,6 +248,24 @@ def get_attack_simulator(request: Request) -> AttackSimulatorProtocol:
     return simulator
 
 
+def get_rag_engine(request: Request) -> RagEngineProtocol:
+    """Return the three-mode RAG engine bound to the application state."""
+    engine = getattr(request.app.state, "rag_engine", None)
+    if engine is None:
+        raise RuntimeError("rag_engine is not configured on the application state")
+    return engine
+
+
+def get_alert_reader(request: Request) -> AlertReaderProtocol:
+    """Return the on-chain alert reader bound to the application state."""
+    reader = getattr(request.app.state, "alert_reader", None)
+    if reader is None:
+        raise RuntimeError("alert_reader is not configured on the application state")
+    return reader
+
+
 DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
 OverviewStatsDep = Annotated[OverviewStatsProvider, Depends(get_overview_stats_provider)]
 AttackSimulatorDep = Annotated[AttackSimulatorProtocol, Depends(get_attack_simulator)]
+RagEngineDep = Annotated[RagEngineProtocol, Depends(get_rag_engine)]
+AlertReaderDep = Annotated[AlertReaderProtocol, Depends(get_alert_reader)]

@@ -215,7 +215,7 @@ def test_health_degrades_when_live_dependencies_are_unavailable() -> None:
 # --------------------------------------------------------------------------- #
 # Overview
 # --------------------------------------------------------------------------- #
-def test_overview_defaults_to_degraded_zero_counters(client: TestClient) -> None:
+def test_overview_uses_mock_backend_counters(client: TestClient) -> None:
     response = client.get("/api/v1/overview")
     assert response.status_code == 200
 
@@ -223,6 +223,19 @@ def test_overview_defaults_to_degraded_zero_counters(client: TestClient) -> None
     assert body["active_orgs"] == len(ORGANIZATIONS) == 3
     assert [org["org_id"] for org in body["organizations"]] == ["org1", "org2", "org3"]
     assert [org["msp_id"] for org in body["organizations"]] == ["Org1MSP", "Org2MSP", "Org3MSP"]
+    assert body["block_height"] > 0
+    assert body["documents"]["total"] >= 2
+    assert body["chunk_total"] >= 12
+    assert body["tampered_chunks"] == 0
+    assert body["data_source"] == "mock"
+    assert body["degraded"] is False
+
+
+def test_overview_is_degraded_in_live_mode() -> None:
+    app = create_app(make_settings(fabric_mode="live"))
+    with TestClient(app) as test_client:
+        body = test_client.get("/api/v1/overview").json()
+
     assert body["block_height"] == 0
     assert body["documents"] == {
         "total": 0,
@@ -231,10 +244,7 @@ def test_overview_defaults_to_degraded_zero_counters(client: TestClient) -> None
         "rejected": 0,
         "revoked": 0,
     }
-    assert body["chunk_total"] == 0
-    assert body["tampered_chunks"] == 0
-    assert body["alerts_total"] == 0
-    assert body["data_source"] == "mock"
+    assert body["data_source"] == "live"
     assert body["degraded"] is True
 
 
@@ -281,26 +291,28 @@ def test_openapi_exposes_all_governance_routes(client: TestClient) -> None:
 # --------------------------------------------------------------------------- #
 # Knowledge governance
 # --------------------------------------------------------------------------- #
-def test_document_routes_fail_fast_until_pipeline_is_wired(client: TestClient) -> None:
-    created = client.post("/api/v1/documents", json=VALID_DOCUMENT_PAYLOAD)
-    assert created.status_code == 503
-    error = created.json()["error"]
-    assert error["code"] == "DEPENDENCY_UNAVAILABLE"
-    assert error["component"] == "knowledge-pipeline"
-    assert error["required_issue"]
+def test_document_routes_fail_fast_in_live_mode() -> None:
+    app = create_app(make_settings(fabric_mode="live"))
+    with TestClient(app) as client:
+        created = client.post("/api/v1/documents", json=VALID_DOCUMENT_PAYLOAD)
+        assert created.status_code == 503
+        error = created.json()["error"]
+        assert error["code"] == "DEPENDENCY_UNAVAILABLE"
+        assert error["component"] == "knowledge-pipeline"
+        assert error["required_issue"]
 
-    listing = client.get("/api/v1/documents")
-    assert listing.status_code == 503
-    assert client.get("/api/v1/documents/med-001/history").status_code == 503
+        listing = client.get("/api/v1/documents")
+        assert listing.status_code == 503
+        assert client.get("/api/v1/documents/med-001/history").status_code == 503
 
-    for action, payload in (
-        ("approve", {"version": 1, "org_id": "org2"}),
-        ("reject", {"version": 1, "org_id": "org3", "reason": "引用数据过期"}),
-        ("revoke", {"version": 1, "org_id": "org3", "reason": "发现错误条目"}),
-    ):
-        response = client.post(f"/api/v1/documents/med-001/{action}", json=payload)
-        assert response.status_code == 503, action
-        assert response.json()["error"]["code"] == "DEPENDENCY_UNAVAILABLE"
+        for action, payload in (
+            ("approve", {"version": 1, "org_id": "org2"}),
+            ("reject", {"version": 1, "org_id": "org3", "reason": "引用数据过期"}),
+            ("revoke", {"version": 1, "org_id": "org3", "reason": "发现错误条目"}),
+        ):
+            response = client.post(f"/api/v1/documents/med-001/{action}", json=payload)
+            assert response.status_code == 503, action
+            assert response.json()["error"]["code"] == "DEPENDENCY_UNAVAILABLE"
 
 
 def test_documents_can_be_served_by_injected_service() -> None:

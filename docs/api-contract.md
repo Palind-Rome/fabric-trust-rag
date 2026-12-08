@@ -350,6 +350,7 @@
 ### 3.4 三模式 RAG 问答与同屏对比
 - `POST /api/v1/rag/query`
   - Request: `{ "query": "...", "mode": "trusted", "top_k": 5 }`
+    - `mode` 枚举：`traditional`（不验真直接拼装上下文）、`basic_blockchain`（仅校验切片是否已上链，弱标记但不拦截）、`trusted`（过采样召回 → 链上逐片验真 → 硬拦截异常切片 → 回退补齐干净上下文 → 告警上链）。
   - Response:
     ```json
     {
@@ -373,8 +374,8 @@
           "proof": {
             "tx_id": "9f82ab...",
             "block_number": 12,
-            "author_org": "Org1MSP",
-            "approvers": ["Org2MSP", "Org3MSP"],
+            "author_org": "org1",
+            "approvers": ["org2", "org3"],
             "merkle_root": "...",
             "chunk_hash": "...",
             "version": 1
@@ -395,13 +396,61 @@
       ]
     }
     ```
+    - `latency_ms` 四个字段单位为毫秒；`trusted` 模式下 `verification` 包含链上验真与告警上链耗时。
+    - `used_chunks[].verified`：`traditional` 恒为 `false` 且无 `proof`；`basic_blockchain` 表示切片是否已上链；`trusted` 恒为 `true` 且必带 `proof`。
+    - `blocked_chunks[].reason` 枚举与 §2.5 一致；`alert_tx_id` 为本次拦截告警上链交易 ID，可到 `GET /api/v1/alerts` 关联查询。
 - `POST /api/v1/rag/compare`
-  - Request: `{ "query": "...", "modes": ["traditional", "basic_blockchain", "trusted"], "top_k": 5 }`
-  - Response：一次返回三种模式的完整结果，直接驱动前端同屏对比演示！
+  - Request: `{ "query": "...", "modes": ["traditional", "basic_blockchain", "trusted"], "top_k": 5 }`（`modes` 可只传子集，至少 1 项）
+  - Response：一次返回所选模式的完整结果，直接驱动前端同屏对比演示；`results` 每项结构与 `/api/v1/rag/query` 响应完全一致。
+    ```json
+    {
+      "query": "...",
+      "results": [
+        {
+          "mode": "traditional",
+          "query": "...",
+          "answer": "...",
+          "latency_ms": { "retrieval": 0.4, "verification": 0.0, "generation": 0.1, "total": 0.5 },
+          "used_chunks": [],
+          "blocked_chunks": []
+        }
+      ]
+    }
+    ```
 
 ### 3.5 审计告警与实验指标
-- `GET /api/v1/alerts`：获取链上全部投毒拦截告警记录。
-- `GET /api/v1/metrics/experiments`：读取 `experiments/outputs/summary.json` 供前端实验大屏渲染图表。
+- `GET /api/v1/alerts`：按时间倒序返回链上全部投毒拦截告警记录。
+  ```json
+  {
+    "items": [
+      {
+        "alert_id": "alert-000001",
+        "doc_id": "unregistered-note",
+        "version": 1,
+        "chunk_index": 0,
+        "reason": "UNREGISTERED",
+        "expected_hash": "",
+        "observed_hash": "sha256-observed...",
+        "detected_by_org": "org3",
+        "query_hash": "sha256-query...",
+        "timestamp": "2026-12-10T10:00:00Z",
+        "tx_id": "a71cd..."
+      }
+    ],
+    "total": 1,
+    "data_source": "mock"
+  }
+  ```
+  - 相同 `(doc_id, version, chunk_index, reason, observed_hash)` 的重复拦截复用同一条告警，避免演示时重复查询把审计记录刷屏。
+- `GET /api/v1/metrics/experiments`：读取 `experiments/outputs/summary.json`（可用 `EXPERIMENTS_SUMMARY_PATH` 覆盖）供前端实验大屏渲染图表；文件尚未生成时返回 `available: false` 而不是报错。
+  ```json
+  {
+    "available": true,
+    "source_path": "/repo/experiments/outputs/summary.json",
+    "generated_at": "2026-12-10T10:00:00Z",
+    "metrics": { "pir": 0.92, "asr": 0.04 }
+  }
+  ```
 
 ### 3.6 统一错误响应与状态码
 
