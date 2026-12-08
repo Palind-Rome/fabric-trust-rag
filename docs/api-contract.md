@@ -277,7 +277,7 @@
     ```
 
 ### 3.3 一键投毒攻击模拟（Demo 与实验专用）
-> `FABRIC_MODE=mock` 时后端默认装载内置演示语料（12 条虚构切片）以便离线演示与前端联调，响应中的 `data_source` 恒为 `mock`；`live` 模式下需注入真实 Qdrant 存储（#16），否则接口返回 `503 DEPENDENCY_UNAVAILABLE`。
+> 默认的 `FABRIC_MODE=mock` 与 `QDRANT_MODE=memory` 组合会装载内置演示语料（12 条虚构切片），响应中的 `data_source` 为 `mock`。其他组合在缺少演示存储时返回 `503 DEPENDENCY_UNAVAILABLE`。
 
 - `POST /api/v1/attacks/simulate`
   - Request:
@@ -350,6 +350,7 @@
 ### 3.4 三模式 RAG 问答与同屏对比
 - `POST /api/v1/rag/query`
   - Request: `{ "query": "...", "mode": "trusted", "top_k": 5 }`
+    - 单模式与同题对比共用问题校验。`query` 长度为 1–2000 字符，去掉首尾空白后须有内容。
     - `mode` 枚举：`traditional`（不验真直接拼装上下文）、`basic_blockchain`（仅校验切片是否已上链，弱标记但不拦截）、`trusted`（过采样召回 → 链上逐片验真 → 硬拦截异常切片 → 回退补齐干净上下文 → 告警上链）。
   - Response:
     ```json
@@ -400,7 +401,7 @@
     - `used_chunks[].verified`：`traditional` 恒为 `false` 且无 `proof`；`basic_blockchain` 表示切片是否已上链；`trusted` 恒为 `true` 且必带 `proof`。
     - `blocked_chunks[].reason` 枚举与 §2.5 一致；`alert_tx_id` 为本次拦截告警上链交易 ID，可到 `GET /api/v1/alerts` 关联查询。
 - `POST /api/v1/rag/compare`
-  - Request: `{ "query": "...", "modes": ["traditional", "basic_blockchain", "trusted"], "top_k": 5 }`（`modes` 可只传子集，至少 1 项）
+  - Request: `{ "query": "...", "modes": ["traditional", "basic_blockchain", "trusted"], "top_k": 5 }`（`modes` 可只传子集，至少 1 项，模式不可重复）
   - Response：一次返回所选模式的完整结果，直接驱动前端同屏对比演示；`results` 每项结构与 `/api/v1/rag/query` 响应完全一致。
     ```json
     {

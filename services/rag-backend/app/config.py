@@ -143,8 +143,10 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _validate_dependencies(self) -> Settings:
         """Fail fast when a live mode is requested without its endpoint."""
-        if self.fabric_mode == "live" and not self.fabric_gateway_url.strip():
-            raise ValueError("fabric_gateway_url is required when FABRIC_MODE=live")
+        if (self.fabric_mode == "live" or self.qdrant_mode == "remote") and not (
+            self.fabric_gateway_url.strip()
+        ):
+            raise ValueError("fabric_gateway_url is required in live or remote Qdrant mode")
         if self.qdrant_mode == "remote" and not self.qdrant_url.strip():
             raise ValueError("qdrant_url is required when QDRANT_MODE=remote")
         if self.ipfs_enabled and not self.ipfs_api_url.strip():

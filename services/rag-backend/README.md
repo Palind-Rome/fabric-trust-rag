@@ -15,8 +15,8 @@ python -m venv .venv
 .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
 ```
 
-- **`FABRIC_MODE=mock`（默认）**：全链路使用 `app/mocks/` 的内存实现（mock 账本 + 内存向量库 + 确定性抽取式生成器），无需 Qdrant / Fabric / LLM API Key 即可跑通「上传 → 多机构背书 → 投毒 → 三模式对比 → 告警上链 → 一键恢复」。所有统计与问答响应都会用 `data_source=mock` 显式标注数据来源。
-- **`FABRIC_MODE=live`**：需接入真实 Qdrant（#16）、验真中间件（#17）、RAG 引擎（#18）与 Fabric Gateway（#10）。未接入的依赖统一返回 `503 DEPENDENCY_UNAVAILABLE` 并在 `required_issue` 中指明解锁 Issue，**不会返回伪造数据**。
+- **`FABRIC_MODE=mock` + `QDRANT_MODE=memory`（默认）** 使用内置的演示账本、样本和问答替身，可离线运行。
+- **`FABRIC_MODE=mock` + `QDRANT_MODE=remote`** 通过 `QDRANT_URL` 和 `FABRIC_GATEWAY_URL` 连接独立 Qdrant 与 Go Gateway 的模拟账本。统计与审计响应保留 `data_source=mock`。
+- **`FABRIC_MODE=live` + `QDRANT_MODE=remote`** 使用同一问答引擎与审计读取器。需要 Gateway 的真实 Fabric 适配（#11）。验真和读取告警前会核对 Gateway 模式，模式不一致时返回 `503 DEPENDENCY_UNAVAILABLE`。
 
-`app/mocks/` 通过 `app/api/deps.py` 中的协议注入，上游模块合并后只需在 `app/main.py` 的 `create_app()` 传入真实实现即可切换，路由与契约无需改动。
-
+使用独立 Qdrant 时，知识资料由入库服务（#15）或业务调用方写入对应集合，并在同一 Gateway 登记。内置演示资料只在默认的全内存组合中加载。
