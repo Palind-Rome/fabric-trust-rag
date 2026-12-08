@@ -1163,7 +1163,7 @@ components:
       type: object
       required: [query]
       properties:
-        query: { type: string, minLength: 1, maxLength: 2000 }
+        query: { type: string, minLength: 1, maxLength: 2000, pattern: '\S' }
         mode: { $ref: "#/components/schemas/RagMode", default: trusted }
         top_k: { type: integer, minimum: 1, maximum: 50, default: 5 }
 
@@ -1171,11 +1171,12 @@ components:
       type: object
       required: [query]
       properties:
-        query: { type: string, minLength: 1, maxLength: 2000 }
+        query: { type: string, minLength: 1, maxLength: 2000, pattern: '\S' }
         modes:
           type: array
           minItems: 1
           maxItems: 3
+          uniqueItems: true
           items: { $ref: "#/components/schemas/RagMode" }
         top_k: { type: integer, minimum: 1, maximum: 50, default: 5 }
 

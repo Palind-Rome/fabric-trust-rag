@@ -1,5 +1,7 @@
 """Fabric Gateway 批量验真与告警的 HTTP 契约客户端。"""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated, Any, TypeVar
 
 import httpx
@@ -7,7 +9,7 @@ from pydantic import BaseModel, BeforeValidator, Field, ValidationError
 
 from app.api.errors import DependencyUnavailableError
 from app.api.schemas import AlertRecord, DocumentStatus, RagMode, VerifyReason
-from app.config import ORGANIZATIONS, OrgId, RuntimeMode
+from app.config import ORGANIZATIONS, OrgId, RuntimeMode, Settings
 
 Model = TypeVar("Model", bound=BaseModel)
 _MSP_IDS = {org.msp_id: org_id for org_id, org in ORGANIZATIONS.items()}
@@ -87,11 +89,12 @@ class FabricClient:
         base_url: str,
         timeout_seconds: float,
         require_live: bool = False,
+        expected_mode: RuntimeMode | None = None,
     ) -> None:
         self._client = client
         self._base_url = f"{base_url.rstrip('/')}/api/fabric"
         self._timeout = timeout_seconds
-        self._require_live = require_live
+        self._expected_mode = "live" if require_live else expected_mode
 
     async def _request(
         self,
@@ -115,16 +118,19 @@ class FabricClient:
         except (httpx.HTTPError, ValidationError) as exc:
             raise gateway_unavailable("Fabric Gateway 不可用或返回了无效响应") from exc
 
-    async def check_live(self, *, org_id: OrgId) -> None:
+    async def check_mode(self, *, org_id: OrgId, mode: RuntimeMode) -> None:
         health = await self._request("GET", "/health", org_id=org_id, response_type=GatewayHealth)
-        if health.mode != "live":
-            raise gateway_unavailable("当前 Fabric Gateway 处于 mock 模式")
+        if health.mode != mode:
+            raise gateway_unavailable(f"预期 Fabric Gateway 为 {mode}，实际为 {health.mode}")
         if health.status != "ok":
             raise gateway_unavailable("当前 Fabric Gateway 健康检查未通过")
 
+    async def check_live(self, *, org_id: OrgId) -> None:
+        await self.check_mode(org_id=org_id, mode="live")
+
     async def list_alerts(self, *, org_id: OrgId) -> tuple[list[AlertRecord], int]:
-        if self._require_live:
-            await self.check_live(org_id=org_id)
+        if self._expected_mode is not None:
+            await self.check_mode(org_id=org_id, mode=self._expected_mode)
         response = await self._request(
             "GET", "/alerts", org_id=org_id, response_type=GatewayAlertPage
         )
@@ -133,8 +139,8 @@ class FabricClient:
     async def verify_batch(
         self, items: list[VerifyItem], *, mode: RagMode, org_id: OrgId
     ) -> dict[str, GatewayVerdict]:
-        if self._require_live:
-            await self.check_live(org_id=org_id)
+        if self._expected_mode is not None:
+            await self.check_mode(org_id=org_id, mode=self._expected_mode)
         response = await self._request(
             "POST",
             "/verify/batch",
@@ -175,3 +181,27 @@ class FabricClient:
             response_type=AlertReceipt,
         )
         return receipt.tx_id
+
+
+class FabricAlertReader:
+    """通过问答使用的 Gateway 提供现有审计路由的读取接口。"""
+
+    def __init__(self, fabric: FabricClient, *, org_id: OrgId) -> None:
+        self._fabric = fabric
+        self._org_id = org_id
+
+    async def list_alerts(self) -> tuple[list[AlertRecord], int]:
+        return await self._fabric.list_alerts(org_id=self._org_id)
+
+
+@asynccontextmanager
+async def open_fabric_client(
+    settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
+) -> AsyncIterator[FabricClient]:
+    async with httpx.AsyncClient(transport=transport) as client:
+        yield FabricClient(
+            client,
+            base_url=settings.fabric_gateway_url,
+            timeout_seconds=settings.fabric_timeout_seconds,
+            expected_mode=settings.fabric_mode,
+        )

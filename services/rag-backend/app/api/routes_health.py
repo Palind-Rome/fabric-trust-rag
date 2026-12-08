@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from app.api.deps import OverviewStatsDep, SettingsDep
+from app.api.errors import DependencyUnavailableError
 from app.api.schemas import (
     ComponentHealth,
     HealthResponse,
@@ -14,6 +15,8 @@ from app.api.schemas import (
     OverviewResponse,
 )
 from app.config import ORGANIZATIONS, Settings
+from app.retrieval.rag_engine import RagEngine
+from app.verifier.fabric_client import FabricClient
 
 router = APIRouter(tags=["系统与联盟总览"])
 
@@ -21,29 +24,36 @@ router = APIRouter(tags=["系统与联盟总览"])
 _HEALTHY_STATES = frozenset({"ok", "mock", "disabled"})
 
 
-def _component_health(settings: Settings) -> dict[str, ComponentHealth]:
+async def _component_health(
+    settings: Settings, engine: object, fabric_client: FabricClient | None
+) -> dict[str, ComponentHealth]:
     """Resolve the health of every downstream dependency from the settings."""
     if settings.qdrant_mode == "memory":
         qdrant = ComponentHealth(
             status="mock",
-            detail="使用进程内 Qdrant（memory 模式），向量库封装由 #16 接入",
+            detail="当前使用内存存储配置",
         )
+    elif isinstance(engine, RagEngine) and await engine.vector_store.is_available():
+        qdrant = ComponentHealth(status="ok")
     else:
-        qdrant = ComponentHealth(
-            status="unavailable",
-            detail=f"远程 Qdrant 客户端尚未接入（{settings.qdrant_url}，#16）",
-        )
+        qdrant = ComponentHealth(status="unavailable", detail="远程 Qdrant 暂不可用")
 
-    if settings.fabric_mode == "mock":
+    if settings.fabric_mode == "mock" and settings.qdrant_mode == "memory":
         fabric = ComponentHealth(
             status="mock",
             detail="mock 账本模式，未连接真实 Hyperledger Fabric 网络",
         )
+    elif fabric_client is None:
+        fabric = ComponentHealth(status="unavailable", detail="Fabric Gateway 客户端尚未启动")
     else:
-        fabric = ComponentHealth(
-            status="unavailable",
-            detail=f"Fabric Gateway 客户端尚未接入（{settings.fabric_gateway_url}，#10）",
-        )
+        try:
+            await fabric_client.check_mode(
+                org_id=settings.default_org_id, mode=settings.fabric_mode
+            )
+        except DependencyUnavailableError as exc:
+            fabric = ComponentHealth(status="unavailable", detail=exc.message)
+        else:
+            fabric = ComponentHealth(status="ok" if settings.fabric_mode == "live" else "mock")
 
     if settings.ipfs_enabled:
         ipfs = ComponentHealth(
@@ -65,8 +75,10 @@ def _component_health(settings: Settings) -> dict[str, ComponentHealth]:
         "任何组件不可用时整体状态降级为 degraded，但接口本身仍返回 200。"
     ),
 )
-async def health(settings: SettingsDep) -> HealthResponse:
-    components = _component_health(settings)
+async def health(settings: SettingsDep, request: Request) -> HealthResponse:
+    components = await _component_health(
+        settings, request.app.state.rag_engine, request.app.state.fabric_client
+    )
     degraded = any(component.status not in _HEALTHY_STATES for component in components.values())
     return HealthResponse(
         status="degraded" if degraded else "ok",

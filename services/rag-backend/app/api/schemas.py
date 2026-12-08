@@ -7,9 +7,9 @@ are shared by the API routes, the tests and (through OpenAPI) the web frontend.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from app.config import OrgId, QdrantMode, RuntimeMode
 
@@ -334,10 +334,22 @@ class AttackResetResponse(ContractModel):
 # --------------------------------------------------------------------------- #
 # 3.4 Three-mode RAG question answering
 # --------------------------------------------------------------------------- #
+def _trim_question(value: str) -> str:
+    stripped = value.strip()
+    if not stripped:
+        raise ValueError("问题不能为空")
+    return stripped
+
+
+RagQuestion = Annotated[
+    str, Field(min_length=1, max_length=2000, pattern=r"\S"), AfterValidator(_trim_question)
+]
+
+
 class RagQueryRequest(StrictRequestModel):
     """``POST /api/v1/rag/query`` request body."""
 
-    query: str = Field(min_length=1, max_length=2000)
+    query: RagQuestion
     mode: RagMode = "trusted"
     top_k: int = Field(default=5, ge=1, le=50)
 
@@ -345,13 +357,21 @@ class RagQueryRequest(StrictRequestModel):
 class RagCompareRequest(StrictRequestModel):
     """``POST /api/v1/rag/compare`` request body."""
 
-    query: str = Field(min_length=1, max_length=2000)
+    query: RagQuestion
     modes: list[RagMode] = Field(
         default_factory=lambda: ["traditional", "basic_blockchain", "trusted"],
         min_length=1,
         max_length=3,
+        json_schema_extra={"uniqueItems": True},
     )
     top_k: int = Field(default=5, ge=1, le=50)
+
+    @field_validator("modes")
+    @classmethod
+    def _unique_modes(cls, modes: list[RagMode]) -> list[RagMode]:
+        if len(set(modes)) != len(modes):
+            raise ValueError("对比模式不能重复")
+        return modes
 
 
 class TrustProof(ContractModel):

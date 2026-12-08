@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -30,6 +32,8 @@ from app.attack.chunk_store import ChunkStore
 from app.attack.simulator import AttackSimulator, UnavailableAttackSimulator
 from app.config import Settings, get_settings
 from app.mocks.backend import build_mock_backend
+from app.retrieval.rag_engine import open_rag_engine
+from app.verifier.fabric_client import FabricAlertReader, open_fabric_client
 
 logger = logging.getLogger(__name__)
 
@@ -155,10 +159,9 @@ def create_app(
 ) -> FastAPI:
     """Build the FastAPI application.
 
-    In ``mock`` mode every dependency defaults to the in-memory implementation
-    from :mod:`app.mocks`, so the whole backend runs offline. In ``live`` mode
-    any dependency that is not injected falls back to a fail-fast placeholder
-    returning ``503 DEPENDENCY_UNAVAILABLE`` instead of fabricating data.
+    Mock mode with memory storage keeps the embedded demo backend. Remote
+    Qdrant enables Gateway-backed RAG in either mode. Ingestion and governance
+    remain injectable when the embedded demo backend is disabled.
 
     Args:
         settings: Optional settings override, mostly used by tests.
@@ -171,7 +174,8 @@ def create_app(
     cfg = settings if settings is not None else get_settings()
     _configure_logging(cfg)
 
-    backend = build_mock_backend() if cfg.fabric_mode == "mock" else None
+    use_embedded_demo = cfg.fabric_mode == "mock" and cfg.qdrant_mode == "memory"
+    backend = build_mock_backend() if use_embedded_demo else None
     if backend is not None:
         document_service = document_service or backend.document_service
         overview_stats_provider = overview_stats_provider or backend.overview_stats_provider
@@ -179,7 +183,42 @@ def create_app(
         rag_engine = rag_engine or backend.rag_engine
         alert_reader = alert_reader or backend.alert_reader
 
+    default_rag_engine = rag_engine or UnavailableRagEngine(
+        reason="Gateway 问答需要配置远程 Qdrant 并启动应用",
+        required_issue="#15",
+    )
+
+    default_alert_reader = alert_reader or UnavailableAlertReader(
+        reason="应用尚未启动 Fabric Gateway 审计读取器",
+        required_issue="#10",
+    )
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        if use_embedded_demo:
+            yield
+            return
+
+        async with AsyncExitStack() as stack:
+            fabric = await stack.enter_async_context(open_fabric_client(cfg))
+            application.state.fabric_client = fabric
+            if alert_reader is None:
+                application.state.alert_reader = FabricAlertReader(
+                    fabric, org_id=cfg.default_org_id
+                )
+            try:
+                if rag_engine is None and cfg.qdrant_mode == "remote":
+                    application.state.rag_engine = await stack.enter_async_context(
+                        open_rag_engine(cfg, fabric=fabric)
+                    )
+                yield
+            finally:
+                application.state.rag_engine = default_rag_engine
+                application.state.alert_reader = default_alert_reader
+                application.state.fabric_client = None
+
     app = FastAPI(
+        lifespan=lifespan,
         title=cfg.app_name,
         version=cfg.app_version,
         description=API_DESCRIPTION,
@@ -197,14 +236,9 @@ def create_app(
     )
     app.state.overview_stats_provider = overview_stats_provider or NullOverviewStatsProvider()
     app.state.attack_simulator = _build_attack_simulator(cfg, attack_store)
-    app.state.rag_engine = rag_engine or UnavailableRagEngine(
-        reason="真实向量库、验真中间件与 RAG 引擎尚未接入，问答接口暂不可用",
-        required_issue="#16, #17, #18",
-    )
-    app.state.alert_reader = alert_reader or UnavailableAlertReader(
-        reason="Fabric Gateway 告警查询客户端尚未接入，审计接口暂不可用",
-        required_issue="#10",
-    )
+    app.state.rag_engine = default_rag_engine
+    app.state.alert_reader = default_alert_reader
+    app.state.fabric_client = None
 
     app.add_middleware(
         CORSMiddleware,
