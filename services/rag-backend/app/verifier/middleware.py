@@ -63,7 +63,9 @@ def _trust_proof(item: VerifyItem, verdict: GatewayVerdict) -> TrustProof:
     proof = verdict.proof
     if proof is None or proof.version != item.version or not proof.approvers:
         raise gateway_unavailable("链上凭证缺失，或其版本、审核记录不完整")
-    return TrustProof(**proof.model_dump(), chunk_hash=item.observed_hash)
+    if proof.chunk_hash is not None and proof.chunk_hash != item.observed_hash:
+        raise gateway_unavailable("凭证中的切片哈希与验真输入不一致")
+    return TrustProof(**proof.model_dump(exclude={"chunk_hash"}), chunk_hash=item.observed_hash)
 
 
 class VerificationMiddleware:
@@ -92,7 +94,7 @@ class VerificationMiddleware:
             registered = {
                 chunk_id
                 for chunk_id, verdict in verdicts.items()
-                if verdict.reason not in {"UNREGISTERED", "CHUNK_INDEX_OUT_OF_RANGE"}
+                if verdict.expected_hash is not None
             }
             logger.info("基础存证模式查到 %s 个未登记切片", len(hits) - len(registered))
             return VerificationResult(
