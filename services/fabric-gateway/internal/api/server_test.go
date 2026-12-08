@@ -2,13 +2,16 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/Palind-Rome/fabric-trust-rag/services/fabric-gateway/internal/cache"
 	gwcrypto "github.com/Palind-Rome/fabric-trust-rag/services/fabric-gateway/internal/crypto"
 	"github.com/Palind-Rome/fabric-trust-rag/services/fabric-gateway/internal/ledger"
 )
@@ -227,5 +230,63 @@ func TestGatewayHTTPFullFlow(t *testing.T) {
 	_ = json.NewDecoder(histResp.Body).Decode(&histBody)
 	if len(histBody.Versions) != 1 || histBody.Versions[0].Status != ledger.StatusRevoked {
 		t.Fatalf("unexpected history after revoke: %+v", histBody)
+	}
+}
+
+func TestBlockStatusEndpointReportsCacheStats(t *testing.T) {
+	ml, err := ledger.NewMockLedger("ragchannel", "trustrag", "")
+	if err != nil {
+		t.Fatalf("NewMockLedger: %v", err)
+	}
+	cached, err := cache.NewCachedLedger(ml, cache.Config{Enabled: true, Capacity: 4, TTL: time.Second})
+	if err != nil {
+		t.Fatalf("NewCachedLedger: %v", err)
+	}
+	ts := httptest.NewServer(NewServer(cached))
+	defer ts.Close()
+
+	// Seed one approved document so the second request is a real cache hit.
+	hashes := []string{digest("status-chunk")}
+	root, err := gwcrypto.ComputeMerkleRoot(hashes)
+	if err != nil {
+		t.Fatalf("ComputeMerkleRoot: %v", err)
+	}
+	ctx := context.Background()
+	if _, err := ml.RegisterDocument(ctx, ledger.RegisterDocumentInput{
+		DocID: "status-doc", Version: 1, Title: "区块状态测试", Domain: "test",
+		AuthorOrg: "org1", AuthorSignature: "demo-signature", MerkleRoot: root,
+		ChunkHashes: hashes, RequiredApprovals: 2,
+	}); err != nil {
+		t.Fatalf("RegisterDocument: %v", err)
+	}
+	for _, org := range []string{"org2", "org3"} {
+		if _, err := ml.ApproveDocument(ctx, ledger.GovernanceActionInput{DocID: "status-doc", Version: 1, Actor: org}); err != nil {
+			t.Fatalf("ApproveDocument(%s): %v", org, err)
+		}
+	}
+	items := []ledger.VerifyItem{{ChunkID: "status-doc#v1#0", DocID: "status-doc", Version: 1, ChunkIndex: 0, ObservedHash: hashes[0]}}
+	in := ledger.VerifyBatchInput{Mode: ledger.RagModeTrusted, Items: items}
+	for i := 0; i < 2; i++ {
+		resp := doJSON(t, ts.Client(), http.MethodPost, ts.URL+"/api/fabric/verify/batch", nil, in)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("verify/batch status = %d, want 200", resp.StatusCode)
+		}
+	}
+
+	resp := doJSON(t, ts.Client(), http.MethodGet, ts.URL+"/api/fabric/blocks/status", nil, nil)
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("blocks/status status = %d, want 200", resp.StatusCode)
+	}
+	var status ledger.BlockStatus
+	if err := json.NewDecoder(resp.Body).Decode(&status); err != nil {
+		t.Fatalf("decode block status: %v", err)
+	}
+	if status.Mode != "mock" || status.BlockHeight < 0 || status.Cache.TTLMs != 1000 {
+		t.Fatalf("unexpected block status: %+v", status)
+	}
+	if !status.Cache.Enabled || status.Cache.Hits < 1 || status.Cache.Misses < 1 || status.Cache.Entries != 1 || status.Cache.HitRate <= 0 {
+		t.Fatalf("unexpected cache stats: %+v", status.Cache)
 	}
 }

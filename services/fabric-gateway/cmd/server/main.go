@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/Palind-Rome/fabric-trust-rag/services/fabric-gateway/internal/api"
+	"github.com/Palind-Rome/fabric-trust-rag/services/fabric-gateway/internal/cache"
 	"github.com/Palind-Rome/fabric-trust-rag/services/fabric-gateway/internal/ledger"
 )
 
@@ -20,6 +22,42 @@ func getenv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func getenvBool(key string, fallback bool) bool {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.ParseBool(raw)
+	if err != nil {
+		log.Fatalf("[fabric-gateway] %s must be a boolean, got %q: %v", key, raw, err)
+	}
+	return value
+}
+
+func getenvInt(key string, fallback int) int {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		log.Fatalf("[fabric-gateway] %s must be an integer, got %q: %v", key, raw, err)
+	}
+	return value
+}
+
+func getenvDuration(key string, fallback time.Duration) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	value, err := time.ParseDuration(raw)
+	if err != nil {
+		log.Fatalf("[fabric-gateway] %s must be a Go duration (e.g. 5s), got %q: %v", key, raw, err)
+	}
+	return value
 }
 
 func main() {
@@ -44,6 +82,17 @@ func main() {
 		log.Fatalf("[fabric-gateway] unsupported FABRIC_MODE=%q (expected 'mock' or 'live')", mode)
 	}
 
+	verifyCacheEnabled := getenvBool("VERIFY_CACHE_ENABLED", false)
+	cached, err := cache.NewCachedLedger(backend, cache.Config{
+		Enabled:  verifyCacheEnabled,
+		Capacity: getenvInt("VERIFY_CACHE_CAPACITY", 256),
+		TTL:      getenvDuration("VERIFY_CACHE_TTL", 5*time.Second),
+	})
+	if err != nil {
+		log.Fatalf("[fabric-gateway] failed to initialize verification cache: %v", err)
+	}
+	backend = cached
+
 	srv := &http.Server{
 		Addr:              ":" + port,
 		Handler:           api.NewServer(backend),
@@ -54,7 +103,8 @@ func main() {
 	defer stop()
 
 	go func() {
-		log.Printf("[fabric-gateway] listening on :%s (mode=%s, channel=%s, chaincode=%s)", port, mode, channel, chaincode)
+		log.Printf("[fabric-gateway] listening on :%s (mode=%s, channel=%s, chaincode=%s, verify_cache=%t)",
+			port, mode, channel, chaincode, verifyCacheEnabled)
 		if serveErr := srv.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 			log.Fatalf("[fabric-gateway] server error: %v", serveErr)
 		}

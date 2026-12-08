@@ -26,12 +26,12 @@ const (
 
 // Retrieval-time verification reason codes.
 const (
-	ReasonOK                    = "OK"
-	ReasonHashMismatch          = "HASH_MISMATCH"
-	ReasonUnregistered          = "UNREGISTERED"
-	ReasonNotApproved           = "NOT_APPROVED"
-	ReasonRevokedOrStale        = "REVOKED_OR_STALE"
-	ReasonChunkIndexOutOfRange  = "CHUNK_INDEX_OUT_OF_RANGE"
+	ReasonOK                   = "OK"
+	ReasonHashMismatch         = "HASH_MISMATCH"
+	ReasonUnregistered         = "UNREGISTERED"
+	ReasonNotApproved          = "NOT_APPROVED"
+	ReasonRevokedOrStale       = "REVOKED_OR_STALE"
+	ReasonChunkIndexOutOfRange = "CHUNK_INDEX_OUT_OF_RANGE"
 )
 
 // Supported RAG verification modes.
@@ -206,10 +206,34 @@ type VerifyResultItem struct {
 }
 
 // VerifyBatchResponse defines POST /api/fabric/verify/batch response.
+// CacheHit is true only when every item in the batch was served from cache.
 type VerifyBatchResponse struct {
 	VerifyLatencyMS float64            `json:"verify_latency_ms"`
 	CacheHit        bool               `json:"cache_hit"`
 	Results         []VerifyResultItem `json:"results"`
+}
+
+// CacheStatus reports the state of the optional verification cache.
+type CacheStatus struct {
+	Enabled       bool    `json:"enabled"`
+	Capacity      int     `json:"capacity"`
+	Entries       int     `json:"entries"`
+	Hits          uint64  `json:"hits"`
+	Misses        uint64  `json:"misses"`
+	HitRate       float64 `json:"hit_rate"`
+	Invalidations uint64  `json:"invalidations"`
+	TTLMs         int64   `json:"ttl_ms"`
+}
+
+// BlockStatus represents GET /api/fabric/blocks/status response.
+type BlockStatus struct {
+	Mode        string      `json:"mode"`
+	Channel     string      `json:"channel"`
+	Chaincode   string      `json:"chaincode"`
+	BlockHeight int         `json:"block_height"`
+	TxCount     int         `json:"tx_count"`
+	Cache       CacheStatus `json:"cache"`
+	Timestamp   time.Time   `json:"timestamp"`
 }
 
 // CreateAlertInput defines POST /api/fabric/alerts payload.
