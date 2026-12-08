@@ -1,0 +1,1290 @@
+openapi: 3.1.0
+info:
+  title: Fabric-Trust-RAG Unified API
+  version: 1.0.0
+  description: |
+    《基于 Hyperledger Fabric 许可链的多机构 RAG 知识库可信协同与防投毒系统》统一接口契约。
+    包含两大服务协议：
+    1. **Fabric Gateway REST API** (`/api/fabric/*`，默认端口 `:8080`，支持 `live` / `mock` 双模)
+    2. **RAG Backend REST API** (`/api/v1/*`，默认端口 `:8000`，供 Web 前端与实验评测脚本调用)
+
+servers:
+  - url: http://localhost:8000
+    description: RAG Backend Service (Python FastAPI)
+  - url: http://localhost:8080
+    description: Fabric Gateway Service (Go)
+
+tags:
+  - name: Fabric Gateway
+    description: Hyperledger Fabric 许可链桥接接口（登记、多机构背书审核、批量验真、告警存证）
+  - name: RAG System
+    description: 系统健康状态与联盟总览
+  - name: RAG Governance
+    description: 多机构知识入库、审核、拒绝、吊销与版本溯源
+  - name: RAG Attacks
+    description: 四类投毒攻击模拟、切片 Diff 与一键恢复
+  - name: RAG Query
+    description: 三模式（traditional / basic_blockchain / trusted）问答与同屏对比
+  - name: RAG Audit & Metrics
+    description: 链上投毒告警记录与实验评测指标读取
+
+paths:
+  # =========================================================================
+  # 1. Fabric Gateway REST API (/api/fabric/*)
+  # =========================================================================
+  /api/fabric/health:
+    get:
+      tags: [Fabric Gateway]
+      summary: 查询 Fabric Gateway 健康状态与链上区块高度
+      responses:
+        "200":
+          description: 网关运行正常
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricHealthResponse"
+
+  /api/fabric/documents:
+    get:
+      tags: [Fabric Gateway]
+      summary: 查询链上知识文档列表（每个文档返回最新版本）
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: domain
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 文档列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricDocumentListResponse"
+    post:
+      tags: [Fabric Gateway]
+      summary: 登记知识文档与切片 SHA-256 / Merkle 根上链
+      parameters:
+        - $ref: "#/components/parameters/XOrgIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FabricRegisterDocumentRequest"
+      responses:
+        "201":
+          description: 文档版本登记成功，初始状态为 PENDING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricDocumentRecord"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/fabric/documents/{doc_id}:
+    get:
+      tags: [Fabric Gateway]
+      summary: 获取指定文档的最新版本（或通过 version 参数指定版本）
+      parameters:
+        - $ref: "#/components/parameters/DocIdPath"
+        - name: version
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: 文档详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricDocumentRecord"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/fabric/documents/{doc_id}/history:
+    get:
+      tags: [Fabric Gateway]
+      summary: 获取指定文档的全部版本与审核历史
+      parameters:
+        - $ref: "#/components/parameters/DocIdPath"
+      responses:
+        "200":
+          description: 文档版本历史
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricDocumentHistoryResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/fabric/documents/{doc_id}/approve:
+    post:
+      tags: [Fabric Gateway]
+      summary: 审核机构背书批准文档（满足 k-of-n 后自动流转为 APPROVED）
+      parameters:
+        - $ref: "#/components/parameters/DocIdPath"
+        - $ref: "#/components/parameters/XOrgIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FabricApproveRequest"
+      responses:
+        "200":
+          description: 背书成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricDocumentRecord"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/fabric/documents/{doc_id}/reject:
+    post:
+      tags: [Fabric Gateway]
+      summary: 审核机构驳回待审文档
+      parameters:
+        - $ref: "#/components/parameters/DocIdPath"
+        - $ref: "#/components/parameters/XOrgIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FabricRejectRequest"
+      responses:
+        "200":
+          description: 驳回成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricDocumentRecord"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/fabric/documents/{doc_id}/revoke:
+    post:
+      tags: [Fabric Gateway]
+      summary: 审计机构吊销已批准文档版本
+      parameters:
+        - $ref: "#/components/parameters/DocIdPath"
+        - $ref: "#/components/parameters/XOrgIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FabricRevokeRequest"
+      responses:
+        "200":
+          description: 吊销成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricDocumentRecord"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/fabric/verify/batch:
+    post:
+      tags: [Fabric Gateway]
+      summary: 检索期批量切片哈希与状态验真
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FabricVerifyBatchRequest"
+      responses:
+        "200":
+          description: 批量验真结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricVerifyBatchResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/fabric/alerts:
+    get:
+      tags: [Fabric Gateway]
+      summary: 按时间倒序查询链上全部投毒拦截告警
+      responses:
+        "200":
+          description: 告警列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricAlertListResponse"
+    post:
+      tags: [Fabric Gateway]
+      summary: 将检索期检测到的篡改/未审投毒告警上链存证
+      parameters:
+        - $ref: "#/components/parameters/XOrgIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FabricCreateAlertRequest"
+      responses:
+        "201":
+          description: 告警已上链
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FabricAlertRecord"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  # =========================================================================
+  # 2. RAG Backend REST API (/api/v1/*)
+  # =========================================================================
+  /api/v1/health:
+    get:
+      tags: [RAG System]
+      summary: 检查 RAG 后端及下游 Qdrant / Fabric Gateway / IPFS 状态
+      responses:
+        "200":
+          description: 健康状态报告
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/v1/overview:
+    get:
+      tags: [RAG System]
+      summary: 获取联盟总览 KPI（区块高度、机构、文档统计、受污染切片与拦截总次数）
+      responses:
+        "200":
+          description: 联盟总览数据
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OverviewResponse"
+
+  /api/v1/documents:
+    get:
+      tags: [RAG Governance]
+      summary: 分页查询知识文档摘要列表
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: domain
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        "200":
+          description: 文档列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentListResponse"
+    post:
+      tags: [RAG Governance]
+      summary: 提交新知识文档（切片 -> 哈希/Merkle -> 机构签名 -> Qdrant -> Fabric 登记）
+      parameters:
+        - $ref: "#/components/parameters/XOrgIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentCreateRequest"
+      responses:
+        "201":
+          description: 入库登记成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentCreateResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/documents/{doc_id}/history:
+    get:
+      tags: [RAG Governance]
+      summary: 获取文档完整版本历史与背书详情
+      parameters:
+        - $ref: "#/components/parameters/DocIdPath"
+      responses:
+        "200":
+          description: 版本历史
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentHistoryResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/documents/{doc_id}/approve:
+    post:
+      tags: [RAG Governance]
+      summary: 跨机构背书批准文档版本
+      parameters:
+        - $ref: "#/components/parameters/DocIdPath"
+        - $ref: "#/components/parameters/XOrgIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentActionRequest"
+      responses:
+        "200":
+          description: 批准成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentActionResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/documents/{doc_id}/reject:
+    post:
+      tags: [RAG Governance]
+      summary: 驳回待审文档版本
+      parameters:
+        - $ref: "#/components/parameters/DocIdPath"
+        - $ref: "#/components/parameters/XOrgIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentActionRequest"
+      responses:
+        "200":
+          description: 驳回成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentActionResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/documents/{doc_id}/revoke:
+    post:
+      tags: [RAG Governance]
+      summary: 审计机构吊销已批准文档版本
+      parameters:
+        - $ref: "#/components/parameters/DocIdPath"
+        - $ref: "#/components/parameters/XOrgIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentActionRequest"
+      responses:
+        "200":
+          description: 吊销成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentActionResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/attacks/simulate:
+    post:
+      tags: [RAG Attacks]
+      summary: 触发指定类型的投毒攻击并返回切片篡改 Diff
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttackSimulateRequest"
+      responses:
+        "200":
+          description: 投毒攻击已注入
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttackSimulateResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/attacks/status:
+    get:
+      tags: [RAG Attacks]
+      summary: 查看当前向量库中受污染切片清单与比例
+      responses:
+        "200":
+          description: 当前污染状态
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttackStatusResponse"
+
+  /api/v1/attacks/reset:
+    post:
+      tags: [RAG Attacks]
+      summary: 一键清除模拟投毒并还原干净知识库
+      responses:
+        "200":
+          description: 恢复完成
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttackResetResponse"
+
+  /api/v1/rag/query:
+    post:
+      tags: [RAG Query]
+      summary: 执行单模式 RAG 检索问答
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RagQueryRequest"
+      responses:
+        "200":
+          description: 问答结果（含引用切片、被拦截切片与耗时拆解）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RagQueryResponse"
+
+  /api/v1/rag/compare:
+    post:
+      tags: [RAG Query]
+      summary: 同屏对比三种 RAG 模式（traditional / basic_blockchain / trusted）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RagCompareRequest"
+      responses:
+        "200":
+          description: 三模式并行对比结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RagCompareResponse"
+
+  /api/v1/alerts:
+    get:
+      tags: [RAG Audit & Metrics]
+      summary: 查询链上全部投毒拦截告警记录
+      responses:
+        "200":
+          description: 告警列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertListResponse"
+
+  /api/v1/metrics/experiments:
+    get:
+      tags: [RAG Audit & Metrics]
+      summary: 获取实验评测汇总指标（experiments/outputs/summary.json）
+      responses:
+        "200":
+          description: 实验指标 JSON
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExperimentMetricsResponse"
+
+components:
+  parameters:
+    DocIdPath:
+      name: doc_id
+      in: path
+      required: true
+      description: 知识文档唯一标识
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    XOrgIdHeader:
+      name: X-Org-Id
+      in: header
+      required: false
+      description: 操作机构身份（支持 org1/org2/org3 或 Org1MSP/Org2MSP/Org3MSP）
+      schema:
+        type: string
+        enum: [org1, org2, org3, Org1MSP, Org2MSP, Org3MSP]
+
+  responses:
+    BadRequest:
+      description: 参数校验失败或格式错误
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: 机构角色无权执行该操作或违反跨机构背书约束
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: 指定文档或版本不存在
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: 状态冲突（重复登记、重复投票或非允许流转状态）
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ValidationError:
+      description: 请求体字段验证失败
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    OrgId:
+      type: string
+      enum: [org1, org2, org3]
+    MspId:
+      type: string
+      enum: [Org1MSP, Org2MSP, Org3MSP]
+    RuntimeMode:
+      type: string
+      enum: [mock, live]
+    DocumentStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED, REVOKED]
+    VerifyReason:
+      type: string
+      enum:
+        - OK
+        - HASH_MISMATCH
+        - UNREGISTERED
+        - NOT_APPROVED
+        - REVOKED_OR_STALE
+        - CHUNK_INDEX_OUT_OF_RANGE
+    RagMode:
+      type: string
+      enum: [traditional, basic_blockchain, trusted]
+    AttackType:
+      type: string
+      enum: [tamper_text, unapproved_inject, stale_version, targeted_poison]
+    Sha256Hex:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field: { type: string }
+        message: { type: string }
+
+    ErrorDetail:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          examples: [VALIDATION_ERROR, FORBIDDEN, NOT_FOUND, CONFLICT, INTERNAL_ERROR]
+        message: { type: string }
+        component: { type: [string, "null"] }
+        required_issue: { type: [string, "null"] }
+        fields:
+          type: [array, "null"]
+          items:
+            $ref: "#/components/schemas/FieldError"
+        detail:
+          type: [object, "null"]
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+
+    # --- Fabric Gateway Schemas ---
+    FabricHealthResponse:
+      type: object
+      required: [status, mode, channel, chaincode, block_height, orgs]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        mode: { $ref: "#/components/schemas/RuntimeMode" }
+        channel: { type: string }
+        chaincode: { type: string }
+        block_height: { type: integer, minimum: 0 }
+        orgs:
+          type: array
+          items: { $ref: "#/components/schemas/MspId" }
+
+    FabricVoteRecord:
+      type: object
+      required: [org_id, msp_id, timestamp]
+      properties:
+        org_id: { $ref: "#/components/schemas/OrgId" }
+        msp_id: { $ref: "#/components/schemas/MspId" }
+        comment: { type: [string, "null"] }
+        reason: { type: [string, "null"] }
+        timestamp: { type: string, format: date-time }
+
+    FabricRegisterDocumentRequest:
+      type: object
+      required: [doc_id, version, title, domain, author_org, author_signature, merkle_root, chunk_hashes]
+      properties:
+        doc_id: { type: string, minLength: 1, maxLength: 128 }
+        version: { type: integer, minimum: 1 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        domain: { type: string, minLength: 1, maxLength: 50 }
+        author_org: { type: string, description: "org1|org2|org3 或 Org1MSP|Org2MSP|Org3MSP" }
+        author_signature: { type: string, minLength: 1 }
+        merkle_root: { $ref: "#/components/schemas/Sha256Hex" }
+        chunk_hashes:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/Sha256Hex" }
+        ipfs_cid: { type: [string, "null"] }
+        required_approvals: { type: integer, minimum: 1, maximum: 3, default: 2 }
+
+    FabricDocumentRecord:
+      type: object
+      required:
+        - doc_id
+        - version
+        - title
+        - domain
+        - author_org
+        - author_msp_id
+        - author_signature
+        - merkle_root
+        - chunk_hashes
+        - chunk_count
+        - status
+        - required_approvals
+        - approvals
+        - rejections
+        - tx_id
+        - block_number
+        - created_at
+        - updated_at
+      properties:
+        doc_id: { type: string }
+        version: { type: integer }
+        title: { type: string }
+        domain: { type: string }
+        author_org: { $ref: "#/components/schemas/MspId" }
+        author_msp_id: { $ref: "#/components/schemas/MspId" }
+        author_signature: { type: string }
+        merkle_root: { $ref: "#/components/schemas/Sha256Hex" }
+        chunk_hashes:
+          type: array
+          items: { $ref: "#/components/schemas/Sha256Hex" }
+        chunk_count: { type: integer }
+        ipfs_cid: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/DocumentStatus" }
+        required_approvals: { type: integer }
+        approvals:
+          type: array
+          items: { $ref: "#/components/schemas/FabricVoteRecord" }
+        rejections:
+          type: array
+          items: { $ref: "#/components/schemas/FabricVoteRecord" }
+        tx_id: { type: string }
+        block_number: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    FabricDocumentListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/FabricDocumentRecord" }
+        total: { type: integer }
+
+    FabricDocumentHistoryResponse:
+      type: object
+      required: [doc_id, versions]
+      properties:
+        doc_id: { type: string }
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/FabricDocumentRecord" }
+
+    FabricApproveRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+        reviewer_org: { type: string }
+        comment: { type: [string, "null"] }
+
+    FabricRejectRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+        reviewer_org: { type: string }
+        reason: { type: [string, "null"] }
+
+    FabricRevokeRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+        auditor_org: { type: string }
+        reason: { type: [string, "null"] }
+
+    FabricVerifyItem:
+      type: object
+      required: [chunk_id, doc_id, version, chunk_index, observed_hash]
+      properties:
+        chunk_id: { type: string }
+        doc_id: { type: string }
+        version: { type: integer, minimum: 1 }
+        chunk_index: { type: integer, minimum: 0 }
+        observed_hash: { $ref: "#/components/schemas/Sha256Hex" }
+
+    FabricVerifyBatchRequest:
+      type: object
+      required: [items]
+      properties:
+        mode: { $ref: "#/components/schemas/RagMode", default: trusted }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/FabricVerifyItem" }
+
+    FabricTrustProof:
+      type: object
+      required: [tx_id, block_number, author_org, approvers, merkle_root, version]
+      properties:
+        tx_id: { type: string }
+        block_number: { type: integer }
+        author_org: { $ref: "#/components/schemas/MspId" }
+        approvers:
+          type: array
+          items: { $ref: "#/components/schemas/MspId" }
+        merkle_root: { $ref: "#/components/schemas/Sha256Hex" }
+        chunk_hash: { $ref: "#/components/schemas/Sha256Hex" }
+        version: { type: integer }
+
+    FabricVerifyResultItem:
+      type: object
+      required: [chunk_id, valid, reason, doc_status, is_latest_version]
+      properties:
+        chunk_id: { type: string }
+        valid: { type: boolean }
+        reason: { $ref: "#/components/schemas/VerifyReason" }
+        expected_hash: { type: [string, "null"] }
+        doc_status:
+          oneOf:
+            - $ref: "#/components/schemas/DocumentStatus"
+            - type: "null"
+        is_latest_version: { type: boolean }
+        proof:
+          oneOf:
+            - $ref: "#/components/schemas/FabricTrustProof"
+            - type: "null"
+
+    FabricVerifyBatchResponse:
+      type: object
+      required: [verify_latency_ms, cache_hit, results]
+      properties:
+        verify_latency_ms: { type: number }
+        cache_hit: { type: boolean }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/FabricVerifyResultItem" }
+
+    FabricCreateAlertRequest:
+      type: object
+      required: [doc_id, version, chunk_index, reason, expected_hash, observed_hash]
+      properties:
+        doc_id: { type: string }
+        version: { type: integer, minimum: 0 }
+        chunk_index: { type: integer, minimum: 0 }
+        reason: { $ref: "#/components/schemas/VerifyReason" }
+        expected_hash: { type: string }
+        observed_hash: { type: string }
+        detected_by_org: { type: string }
+        query_hash: { type: [string, "null"] }
+
+    FabricAlertRecord:
+      type: object
+      required:
+        - alert_id
+        - doc_id
+        - version
+        - chunk_index
+        - reason
+        - expected_hash
+        - observed_hash
+        - detected_by_org
+        - timestamp
+        - tx_id
+        - block_number
+      properties:
+        alert_id: { type: string }
+        doc_id: { type: string }
+        version: { type: integer }
+        chunk_index: { type: integer }
+        reason: { $ref: "#/components/schemas/VerifyReason" }
+        expected_hash: { type: string }
+        observed_hash: { type: string }
+        detected_by_org: { $ref: "#/components/schemas/MspId" }
+        query_hash: { type: [string, "null"] }
+        timestamp: { type: string, format: date-time }
+        tx_id: { type: string }
+        block_number: { type: integer }
+
+    FabricAlertListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/FabricAlertRecord" }
+        total: { type: integer }
+
+    # --- RAG Backend Schemas ---
+    ComponentHealth:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, mock, unavailable, disabled, degraded] }
+        detail: { type: [string, "null"] }
+
+    HealthResponse:
+      type: object
+      required: [status, service, version, mode, components, timestamp]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string }
+        version: { type: string }
+        mode: { $ref: "#/components/schemas/RuntimeMode" }
+        components:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/ComponentHealth" }
+        timestamp: { type: string, format: date-time }
+
+    OrganizationSummary:
+      type: object
+      required: [org_id, msp_id, display_name, roles]
+      properties:
+        org_id: { $ref: "#/components/schemas/OrgId" }
+        msp_id: { $ref: "#/components/schemas/MspId" }
+        display_name: { type: string }
+        roles:
+          type: array
+          items: { type: string }
+
+    DocumentCounts:
+      type: object
+      required: [total, approved, pending, rejected, revoked]
+      properties:
+        total: { type: integer }
+        approved: { type: integer }
+        pending: { type: integer }
+        rejected: { type: integer }
+        revoked: { type: integer }
+
+    OverviewResponse:
+      type: object
+      required:
+        - block_height
+        - active_orgs
+        - organizations
+        - documents
+        - chunk_total
+        - tampered_chunks
+        - alerts_total
+        - data_source
+        - degraded
+        - updated_at
+      properties:
+        block_height: { type: integer }
+        active_orgs: { type: integer }
+        organizations:
+          type: array
+          items: { $ref: "#/components/schemas/OrganizationSummary" }
+        documents: { $ref: "#/components/schemas/DocumentCounts" }
+        chunk_total: { type: integer }
+        tampered_chunks: { type: integer }
+        alerts_total: { type: integer }
+        data_source: { $ref: "#/components/schemas/RuntimeMode" }
+        degraded: { type: boolean }
+        updated_at: { type: string, format: date-time }
+
+    DocumentCreateRequest:
+      type: object
+      required: [title, domain, content, org_id]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        domain: { type: string, minLength: 1, maxLength: 50 }
+        content: { type: string, minLength: 1 }
+        org_id: { $ref: "#/components/schemas/OrgId" }
+        doc_id: { type: [string, "null"] }
+        format: { type: string, enum: [text, markdown, json], default: text }
+        required_approvals: { type: integer, minimum: 1, maximum: 3, default: 2 }
+
+    DocumentCreateResponse:
+      type: object
+      required: [doc_id, version, status, merkle_root, chunk_count, chunk_hashes, tx_id, block_number, created_at]
+      properties:
+        doc_id: { type: string }
+        version: { type: integer }
+        status: { $ref: "#/components/schemas/DocumentStatus" }
+        merkle_root: { $ref: "#/components/schemas/Sha256Hex" }
+        chunk_count: { type: integer }
+        chunk_hashes:
+          type: array
+          items: { $ref: "#/components/schemas/Sha256Hex" }
+        ipfs_cid: { type: [string, "null"] }
+        tx_id: { type: string }
+        block_number: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    DocumentSummary:
+      type: object
+      required: [doc_id, version, title, domain, author_org, status, chunk_count, required_approvals, approval_count, created_at, updated_at]
+      properties:
+        doc_id: { type: string }
+        version: { type: integer }
+        title: { type: string }
+        domain: { type: string }
+        author_org: { $ref: "#/components/schemas/OrgId" }
+        status: { $ref: "#/components/schemas/DocumentStatus" }
+        chunk_count: { type: integer }
+        required_approvals: { type: integer }
+        approval_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    DocumentListResponse:
+      type: object
+      required: [items, total, data_source]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DocumentSummary" }
+        total: { type: integer }
+        data_source: { $ref: "#/components/schemas/RuntimeMode" }
+
+    DocumentRecord:
+      type: object
+      required: [doc_id, version, title, domain, author_org, author_msp_id, author_signature, merkle_root, chunk_hashes, chunk_count, status, required_approvals, approvals, rejections, tx_id, block_number, created_at, updated_at]
+      properties:
+        doc_id: { type: string }
+        version: { type: integer }
+        title: { type: string }
+        domain: { type: string }
+        author_org: { $ref: "#/components/schemas/OrgId" }
+        author_msp_id: { $ref: "#/components/schemas/MspId" }
+        author_signature: { type: string }
+        merkle_root: { $ref: "#/components/schemas/Sha256Hex" }
+        chunk_hashes:
+          type: array
+          items: { $ref: "#/components/schemas/Sha256Hex" }
+        chunk_count: { type: integer }
+        ipfs_cid: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/DocumentStatus" }
+        required_approvals: { type: integer }
+        approvals:
+          type: array
+          items: { $ref: "#/components/schemas/FabricVoteRecord" }
+        rejections:
+          type: array
+          items: { $ref: "#/components/schemas/FabricVoteRecord" }
+        tx_id: { type: string }
+        block_number: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    DocumentHistoryResponse:
+      type: object
+      required: [doc_id, versions]
+      properties:
+        doc_id: { type: string }
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/DocumentRecord" }
+
+    DocumentActionRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+        org_id:
+          oneOf:
+            - $ref: "#/components/schemas/OrgId"
+            - type: "null"
+        comment: { type: [string, "null"] }
+        reason: { type: [string, "null"] }
+
+    DocumentActionResponse:
+      type: object
+      required: [document, tx_id, block_number]
+      properties:
+        document: { $ref: "#/components/schemas/DocumentRecord" }
+        tx_id: { type: string }
+        block_number: { type: integer }
+
+    AttackSimulateRequest:
+      type: object
+      required: [attack_type, poison_ratio]
+      properties:
+        attack_type: { $ref: "#/components/schemas/AttackType" }
+        poison_ratio: { type: number, minimum: 0, maximum: 1 }
+        target_doc_id: { type: [string, "null"] }
+        target_query: { type: [string, "null"] }
+        malicious_claim: { type: [string, "null"] }
+
+    ChunkDiff:
+      type: object
+      required: [chunk_id, doc_id, version, chunk_index, poisoned_text, poisoned_hash]
+      properties:
+        chunk_id: { type: string }
+        doc_id: { type: string }
+        version: { type: integer }
+        chunk_index: { type: integer }
+        original_text: { type: [string, "null"] }
+        poisoned_text: { type: string }
+        original_hash: { type: [string, "null"] }
+        poisoned_hash: { $ref: "#/components/schemas/Sha256Hex" }
+
+    AttackSimulateResponse:
+      type: object
+      required: [attack_type, poison_ratio, poisoned_chunk_count, total_chunk_count, diffs, data_source, applied_at]
+      properties:
+        attack_type: { $ref: "#/components/schemas/AttackType" }
+        poison_ratio: { type: number }
+        poisoned_chunk_count: { type: integer }
+        total_chunk_count: { type: integer }
+        diffs:
+          type: array
+          items: { $ref: "#/components/schemas/ChunkDiff" }
+        data_source: { $ref: "#/components/schemas/RuntimeMode" }
+        applied_at: { type: string, format: date-time }
+
+    PoisonedChunkSummary:
+      type: object
+      required: [chunk_id, doc_id, version, chunk_index, attack_type, poisoned_hash]
+      properties:
+        chunk_id: { type: string }
+        doc_id: { type: string }
+        version: { type: integer }
+        chunk_index: { type: integer }
+        attack_type: { $ref: "#/components/schemas/AttackType" }
+        original_hash: { type: [string, "null"] }
+        poisoned_hash: { $ref: "#/components/schemas/Sha256Hex" }
+
+    AttackStatusResponse:
+      type: object
+      required: [poisoned_chunk_count, total_chunk_count, poison_ratio, poisoned_chunks, attack_types, data_source]
+      properties:
+        poisoned_chunk_count: { type: integer }
+        total_chunk_count: { type: integer }
+        poison_ratio: { type: number }
+        poisoned_chunks:
+          type: array
+          items: { $ref: "#/components/schemas/PoisonedChunkSummary" }
+        attack_types:
+          type: array
+          items: { $ref: "#/components/schemas/AttackType" }
+        data_source: { $ref: "#/components/schemas/RuntimeMode" }
+
+    AttackResetResponse:
+      type: object
+      required: [restored_chunk_count, remaining_poisoned_count, restored_at]
+      properties:
+        restored_chunk_count: { type: integer }
+        remaining_poisoned_count: { type: integer }
+        restored_at: { type: string, format: date-time }
+
+    RagQueryRequest:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string, minLength: 1, maxLength: 2000 }
+        mode: { $ref: "#/components/schemas/RagMode", default: trusted }
+        top_k: { type: integer, minimum: 1, maximum: 50, default: 5 }
+
+    RagCompareRequest:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string, minLength: 1, maxLength: 2000 }
+        modes:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: { $ref: "#/components/schemas/RagMode" }
+        top_k: { type: integer, minimum: 1, maximum: 50, default: 5 }
+
+    TrustProof:
+      type: object
+      required: [tx_id, block_number, author_org, approvers, merkle_root, chunk_hash, version]
+      properties:
+        tx_id: { type: string }
+        block_number: { type: integer }
+        author_org: { $ref: "#/components/schemas/OrgId" }
+        approvers:
+          type: array
+          items: { $ref: "#/components/schemas/OrgId" }
+        merkle_root: { $ref: "#/components/schemas/Sha256Hex" }
+        chunk_hash: { $ref: "#/components/schemas/Sha256Hex" }
+        version: { type: integer }
+
+    UsedChunk:
+      type: object
+      required: [chunk_id, doc_id, title, text, score, verified]
+      properties:
+        chunk_id: { type: string }
+        doc_id: { type: string }
+        title: { type: string }
+        text: { type: string }
+        score: { type: number }
+        verified: { type: boolean }
+        proof:
+          oneOf:
+            - $ref: "#/components/schemas/TrustProof"
+            - type: "null"
+
+    BlockedChunk:
+      type: object
+      required: [chunk_id, doc_id, text_preview, score, reason]
+      properties:
+        chunk_id: { type: string }
+        doc_id: { type: string }
+        text_preview: { type: string }
+        score: { type: number }
+        reason: { $ref: "#/components/schemas/VerifyReason" }
+        expected_hash: { type: [string, "null"] }
+        observed_hash: { type: [string, "null"] }
+        alert_tx_id: { type: [string, "null"] }
+
+    LatencyBreakdown:
+      type: object
+      required: [retrieval, verification, generation, total]
+      properties:
+        retrieval: { type: number }
+        verification: { type: number }
+        generation: { type: number }
+        total: { type: number }
+
+    RagQueryResponse:
+      type: object
+      required: [mode, query, answer, latency_ms, used_chunks, blocked_chunks]
+      properties:
+        mode: { $ref: "#/components/schemas/RagMode" }
+        query: { type: string }
+        answer: { type: string }
+        latency_ms: { $ref: "#/components/schemas/LatencyBreakdown" }
+        used_chunks:
+          type: array
+          items: { $ref: "#/components/schemas/UsedChunk" }
+        blocked_chunks:
+          type: array
+          items: { $ref: "#/components/schemas/BlockedChunk" }
+
+    RagCompareResponse:
+      type: object
+      required: [query, results]
+      properties:
+        query: { type: string }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/RagQueryResponse" }
+
+    AlertRecord:
+      type: object
+      required: [alert_id, doc_id, version, chunk_index, reason, expected_hash, observed_hash, detected_by_org, timestamp, tx_id]
+      properties:
+        alert_id: { type: string }
+        doc_id: { type: string }
+        version: { type: integer }
+        chunk_index: { type: integer }
+        reason: { $ref: "#/components/schemas/VerifyReason" }
+        expected_hash: { type: string }
+        observed_hash: { type: string }
+        detected_by_org: { $ref: "#/components/schemas/OrgId" }
+        query_hash: { type: [string, "null"] }
+        timestamp: { type: string, format: date-time }
+        tx_id: { type: string }
+
+    AlertListResponse:
+      type: object
+      required: [items, total, data_source]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AlertRecord" }
+        total: { type: integer }
+        data_source: { $ref: "#/components/schemas/RuntimeMode" }
+
+    ExperimentMetricsResponse:
+      type: object
+      required: [available, metrics]
+      properties:
+        available: { type: boolean }
+        source_path: { type: [string, "null"] }
+        generated_at: { type: [string, "null"], format: date-time }
+        metrics: { type: object }

@@ -471,7 +471,20 @@
 | HTTP | `error.code` | 含义 |
 | --- | --- | --- |
 | 400 | `INVALID_REQUEST` | 语义非法（例如请求体 `org_id` 与 `X-Org-Id` 请求头不一致） |
+| 403 | `FORBIDDEN` | 机构角色越权（如非 `reviewer` 审核、非 `auditor` 吊销）或贡献机构尝试自审 |
 | 404 | `NOT_FOUND` | 资源不存在 |
 | 409 | `CONFLICT` | 状态迁移冲突（重复投票、版本回滚等） |
 | 422 | `INVALID_REQUEST` | 字段校验失败，`fields` 列出具体字段与原因 |
 | 503 | `DEPENDENCY_UNAVAILABLE` | 下游依赖（入库管线 / Fabric Gateway / 向量库）未接入或不可用，`required_issue` 指出解锁所需 Issue |
+
+---
+
+## 4. OpenAPI 规范与跨语言密码学一致性
+
+- **机器可读接口规范**：[api/openapi.yaml](../api/openapi.yaml)（OpenAPI 3.1.0，覆盖 Fabric Gateway `/api/fabric/*` 与 RAG Backend `/api/v1/*` 全部路径与 Schema）。
+- **跨语言哈希与 Merkle 测试向量**：[docs/test-vectors.json](test-vectors.json)（供 Go 链码/Gateway 与 Python RAG 后端共同加载校验，确保以下计算 100% 确定性一致）：
+  1. **文本规范化**：Unicode `NFC` → `\r\n` 与 `\r` 统一转为 `\n` → 去除首尾空白。
+  2. **单切片哈希**：UTF-8 编码后的小写 64 位十六进制 SHA-256。
+  3. **二叉 Merkle Tree**：内部节点为 `SHA256(32字节原始左摘要 || 32字节原始右摘要)`；节点数 $>1$ 且为奇数时复制末节点；单叶子时 `merkle_root == leaf[0]` 且 `merkle_proof == []`。
+  4. **机构签名载荷**：`"{doc_id}:{version}:{merkle_root}"` 的 UTF-8 字节串。
+  5. **切片标识格式**：`"{doc_id}#v{version}#{chunk_index}"`。
