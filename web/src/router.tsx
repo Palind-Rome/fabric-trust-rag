@@ -1,7 +1,9 @@
 import { Navigate, createBrowserRouter } from 'react-router';
 import { AppLayout } from './layouts/AppLayout';
 import AttackLabPage from './pages/AttackLabPage';
-import { AuditPage, GovernancePage, OverviewPage, RagComparePage } from './pages/placeholders';
+import { GovernancePage } from './pages/GovernancePage';
+import { OverviewPage } from './pages/OverviewPage';
+import { AuditPage, RagComparePage } from './pages/placeholders';
 import { NotFoundPage, RouteErrorPage } from './pages/StatusPages';
 
 export const router = createBrowserRouter([

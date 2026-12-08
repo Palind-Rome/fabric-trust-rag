@@ -8,8 +8,14 @@ describe('环境变量解析', () => {
     expect(() => parseApiMode('offline')).toThrow(/VITE_API_MODE/);
   });
 
+  it('后端地址未设置时直连默认后端，显式置空时走同源反向代理', () => {
+    expect(parseApiBaseUrl(undefined)).toBe(DEFAULT_API_BASE_URL);
+    expect(parseApiBaseUrl('')).toBe('');
+    expect(parseApiBaseUrl('  ')).toBe('');
+    expect(parseApiBaseUrl('/')).toBe('');
+  });
+
   it('后端地址支持绝对 URL 与同源路径，并去掉末尾斜杠', () => {
-    expect(parseApiBaseUrl('')).toBe(DEFAULT_API_BASE_URL);
     expect(parseApiBaseUrl('http://127.0.0.1:8000/')).toBe('http://127.0.0.1:8000');
     expect(parseApiBaseUrl('/rag/')).toBe('/rag');
     expect(() => parseApiBaseUrl('localhost:8000')).toThrow(/http\/https/);

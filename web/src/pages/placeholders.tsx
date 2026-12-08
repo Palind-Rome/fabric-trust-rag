@@ -1,49 +1,5 @@
-import { ClipboardCheck, Columns3, LayoutDashboard, ScrollText } from 'lucide-react';
+import { Columns3, ScrollText } from 'lucide-react';
 import { PagePlaceholder } from '../components/PagePlaceholder';
-
-export function OverviewPage() {
-  return (
-    <PagePlaceholder
-      title="联盟总览"
-      description="三机构联盟网络、区块高度与知识库整体状态一屏掌握，作为答辩演示的开场页。"
-      icon={LayoutDashboard}
-      issues={[{ number: 23, owner: '@FEnjoyit', title: '联盟区块链总览与多机构审核工作台' }]}
-      wireframe={[
-        { label: '区块高度', span: 2 },
-        { label: '活跃机构', span: 2 },
-        { label: '知识文档（已审 / 待审）', span: 2 },
-        { label: '联盟拓扑：Org1 · Org2 · Org3 · Raft Orderer', span: 4, tall: true },
-        { label: '拦截告警与被篡改切片', span: 2, tall: true },
-        { label: '最新上链交易', span: 6 },
-      ]}
-      endpoints={['GET /api/v1/overview', 'GET /api/v1/health']}
-    />
-  );
-}
-
-export function GovernancePage() {
-  return (
-    <PagePlaceholder
-      title="知识治理"
-      description="多机构知识贡献入库、k-of-n 跨机构背书审核、驳回与吊销，全过程上链留痕。"
-      icon={ClipboardCheck}
-      issues={[{ number: 23, owner: '@FEnjoyit', title: '联盟区块链总览与多机构审核工作台' }]}
-      wireframe={[
-        { label: '知识贡献入库表单', span: 2, tall: true },
-        { label: '待审核队列（按当前机构角色过滤）', span: 4, tall: true },
-        { label: '背书进度与投票记录', span: 3 },
-        { label: '切片哈希与 Merkle 根', span: 3 },
-      ]}
-      endpoints={[
-        'POST /api/v1/documents',
-        'GET /api/v1/documents',
-        'POST /api/v1/documents/{doc_id}/approve',
-        'POST /api/v1/documents/{doc_id}/reject',
-        'POST /api/v1/documents/{doc_id}/revoke',
-      ]}
-    />
-  );
-}
 
 export function RagComparePage() {
   return (

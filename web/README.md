@@ -30,10 +30,10 @@ npm run dev        # http://localhost:5173
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | `http://localhost:8000` | RAG 后端地址，也可以是 `/api` 这类同源路径 |
+| `VITE_API_BASE_URL` | `http://localhost:8000` | RAG 后端地址；显式设为空字符串表示同源访问 `/api/...`（Docker 部署时由 `nginx.conf` 反向代理到后端） |
 | `VITE_API_MODE` | `auto` | `auto`：后端优先，不可达时回退内置演示数据；`live`：只用真实后端；`mock`：只用内置演示数据 |
 
-页面右上角可以随时切换数据源，选择会保存在当前浏览器中。
+页面右上角可以随时切换数据源，选择会保存在当前浏览器中。内置演示数据只保存在页面内存里：站内切换页面、切换机构身份时操作结果会保留，**刷新页面后恢复为初始演示剧本**，方便答辩时重新演示。
 
 > `auto` 模式只在**后端完全连不上**时回退；后端可达但返回错误（例如 `503 DEPENDENCY_UNAVAILABLE`）时会如实报错，绝不拿演示数据冒充后端结果。
 
@@ -48,12 +48,15 @@ web/src/
 │   ├── mockBackend.ts       # 浏览器内置演示后端（复刻后端 mock 账本的审核与验真规则）
 │   └── mockData.ts          # 内置演示数据剧本（虚构示例）
 ├── lib/crypto.ts            # 与后端逐字节一致的规范化、SHA-256、Merkle 根、切片 ID
+├── lib/governance.ts        # 按机构身份判断批准 / 驳回 / 吊销权限（与账本规则一致，有对照测试）
+├── hooks/useApiQuery.ts     # 数据加载：随身份 / 数据源切换重新请求，可定时刷新
 ├── config/                  # 联盟机构常量、环境变量解析
 ├── context/                 # 当前机构身份 / 数据源 / 连接状态（useSession）
 ├── layouts/AppLayout.tsx    # 侧边导航 + 顶部身份切换栏 + 连接状态徽章
 ├── navigation.ts            # 5 个页面入口
 ├── router.tsx               # 路由表
-└── pages/                   # 各页面（占位页由对应 Issue 替换为正式实现）
+├── components/governance/   # 贡献入库表单、文档行（背书进度 + 审核操作）
+└── pages/                   # 联盟总览、知识治理、投毒实验室；其余占位页由对应 Issue 替换
 ```
 
 ## 开发约定

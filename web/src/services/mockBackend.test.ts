@@ -143,6 +143,11 @@ describe('投毒攻防与检索期验真', () => {
     expectApiError(() => backend.simulateAttack({ attack_type: 'targeted_poison', poison_ratio: 0.1 }), 422, 'INVALID_REQUEST');
     expectApiError(() => backend.simulateAttack({ attack_type: 'tamper_text', poison_ratio: 0 }), 422, 'INVALID_REQUEST');
     expectApiError(() => backend.ragCompare({ query: '测试', modes: [] }, 'org1'), 422, 'INVALID_REQUEST');
+    expectApiError(
+      () => backend.ragCompare({ query: '测试', modes: ['trusted', 'trusted'] }, 'org1'),
+      422,
+      'INVALID_REQUEST',
+    );
   });
 
   it('三模式对比按请求顺序返回结果', () => {
