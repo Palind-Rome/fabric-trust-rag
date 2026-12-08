@@ -1,0 +1,98 @@
+.attack-diff {
+  min-width: 0;
+  color: #203b31;
+}
+
+.attack-diff .attack-diff__title,
+.attack-diff .attack-diff__label {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.attack-diff .attack-diff__title {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.attack-diff__title code,
+.attack-diff__reason code,
+.attack-diff__hash code {
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.attack-diff .attack-diff__reason,
+.attack-diff .attack-diff__note {
+  margin: 0.35rem 0 0;
+  color: #485a51;
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.attack-diff__reason code {
+  color: #54685b;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.attack-diff__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.875rem;
+  margin-top: 1rem;
+}
+
+.attack-diff__side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 0.5rem;
+}
+
+.attack-diff__side--before {
+  background: #f1f7f1;
+}
+
+.attack-diff__side--after {
+  background: #fcf3f1;
+}
+
+.attack-diff .attack-diff__label {
+  font-size: 0.875rem;
+}
+
+.attack-diff .attack-diff__text {
+  flex: 1;
+  margin: 0.55rem 0 1rem;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.attack-diff__text del {
+  color: #164b36;
+  background: #cee8d4;
+  text-decoration: line-through;
+}
+
+.attack-diff__text ins {
+  color: #822d29;
+  background: #f9d9d4;
+  text-underline-offset: 0.15em;
+}
+
+.attack-diff__hash {
+  display: grid;
+  gap: 0.3rem;
+  border-top: 1px solid #ccd3cc;
+  padding-top: 0.65rem;
+  color: #48564f;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.attack-diff__hash code {
+  overflow-wrap: anywhere;
+  color: #283e33;
+  user-select: all;
+}
