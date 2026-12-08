@@ -1,0 +1,22 @@
+# 供宿主机 peer CLI 使用的最小配置，容器内的 Peer 使用镜像自带配置。
+peer:
+  BCCSP:
+    Default: SW
+    SW:
+      Hash: SHA2
+      Security: 256
+      FileKeyStore:
+        KeyStore:
+  tls:
+    enabled: true
+  profile:
+    enabled: false
+  gossip:
+    useLeaderElection: true
+    orgLeader: false
+  chaincode:
+    executetimeout: 300s
+  metrics:
+    provider: prometheus
+  discovery:
+    enabled: true
