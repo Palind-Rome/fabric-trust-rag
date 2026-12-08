@@ -142,13 +142,139 @@
 ## 3. RAG Backend REST API (`http://rag-backend:8000`)
 
 ### 3.1 系统与联盟总览
-- `GET /api/v1/health`：返回后端、Qdrant、Fabric Gateway（`live`/`mock`）、IPFS 状态。
+- `GET /api/v1/health`：返回后端、Qdrant、Fabric Gateway（`live`/`mock`）、IPFS 状态。任何组件不可用时 `status` 降级为 `degraded`，接口本身仍返回 `200`。
+  ```json
+  {
+    "status": "ok",
+    "service": "Fabric-Trust-RAG RAG Backend",
+    "version": "0.1.0",
+    "mode": "mock",
+    "components": {
+      "qdrant": { "status": "mock", "detail": "使用进程内 Qdrant（memory 模式）" },
+      "fabric_gateway": { "status": "mock", "detail": "mock 账本模式，未连接真实 Hyperledger Fabric 网络" },
+      "ipfs": { "status": "disabled", "detail": "IPFS 原文存证未启用" }
+    },
+    "timestamp": "2026-12-10T10:00:00Z"
+  }
+  ```
+  - `status` 枚举：`ok` | `degraded`；组件 `status` 枚举：`ok` | `mock` | `unavailable` | `disabled` | `degraded`。
+
 - `GET /api/v1/overview`：返回区块高度、活跃机构数、知识文档数（已审/待审）、切片总数、当前被篡改切片数、历史拦截投毒总次数。
+  ```json
+  {
+    "block_height": 18,
+    "active_orgs": 3,
+    "organizations": [
+      { "org_id": "org1", "msp_id": "Org1MSP", "display_name": "协和医疗研究院（医院A）", "roles": ["contributor"] }
+    ],
+    "documents": { "total": 12, "approved": 9, "pending": 2, "rejected": 0, "revoked": 1 },
+    "chunk_total": 320,
+    "tampered_chunks": 3,
+    "alerts_total": 7,
+    "data_source": "mock",
+    "degraded": false,
+    "updated_at": "2026-12-10T10:00:00Z"
+  }
+  ```
+  - `data_source` 枚举：`live` | `mock`，**必须**如实标注统计来源，前端据此展示「仿真数据」标记，禁止用 mock 数据冒充 live 实验结果。
 
 ### 3.2 多机构知识入库与审核
-- `POST /api/v1/documents`：上传知识文本/Markdown（`title`, `domain`, `content`, `org_id`, `doc_id?`）→ 自动切片、SHA-256、Merkle 根、机构签名 → 写入 Qdrant（+可选 IPFS）→ 调用 Fabric 登记（`PENDING`）。
-- `GET /api/v1/documents` / `GET /api/v1/documents/{doc_id}/history`
+所有需要区分操作机构身份的请求都支持 HTTP 头 `X-Org-Id: org1|org2|org3`；若请求体同时提供 `org_id`，二者必须一致，否则返回 `400 INVALID_REQUEST`。
+
+- `POST /api/v1/documents`：上传知识文本/Markdown/JSON（`title`, `domain`, `content`, `org_id`, `doc_id?`）→ 自动切片、SHA-256、Merkle 根、机构签名 → 写入 Qdrant（+可选 IPFS）→ 调用 Fabric 登记（`PENDING`）。
+  - Request:
+    ```json
+    {
+      "title": "急性冠脉综合征临床诊疗指南（2025版）",
+      "domain": "medical",
+      "content": "# 推荐\n\n阿司匹林负荷剂量 150-300mg...",
+      "org_id": "org1",
+      "doc_id": "med-guideline-001",
+      "format": "markdown",
+      "required_approvals": 2
+    }
+    ```
+    - `doc_id` 可选，缺省由后端生成；`format` 枚举 `text` | `markdown` | `json`，默认 `text`；`required_approvals` 默认 `2`（`k`-of-`n` 背书门槛）。
+  - Response (`201 Created`):
+    ```json
+    {
+      "doc_id": "med-guideline-001",
+      "version": 1,
+      "status": "PENDING",
+      "merkle_root": "sha256-hex...",
+      "chunk_count": 12,
+      "chunk_hashes": ["sha256-c0...", "sha256-c1..."],
+      "ipfs_cid": null,
+      "tx_id": "9f82ab...",
+      "block_number": 12,
+      "created_at": "2026-12-10T10:00:00Z"
+    }
+    ```
+- `GET /api/v1/documents?status=APPROVED&domain=medical&limit=20&offset=0`：
+  ```json
+  {
+    "items": [
+      {
+        "doc_id": "med-guideline-001",
+        "version": 2,
+        "title": "急性冠脉综合征临床诊疗指南（2025版）",
+        "domain": "medical",
+        "author_org": "org1",
+        "status": "APPROVED",
+        "chunk_count": 12,
+        "required_approvals": 2,
+        "approval_count": 2,
+        "created_at": "2026-12-10T10:00:00Z",
+        "updated_at": "2026-12-10T12:30:00Z"
+      }
+    ],
+    "total": 1,
+    "data_source": "mock"
+  }
+  ```
+- `GET /api/v1/documents/{doc_id}/history`：返回 `{ "doc_id": "...", "versions": [KnowledgeRecord...] }`，用于前端版本演进时间线与切片哈希核验。
 - `POST /api/v1/documents/{doc_id}/approve` / `reject` / `revoke`
+  - Request（三者共用结构）：
+    ```json
+    { "version": 1, "org_id": "org2", "comment": "内容符合临床规范" }
+    ```
+    - `reject` / `revoke` 使用 `reason` 替代 `comment`；`org_id` 缺省时取 `X-Org-Id` 请求头，仍缺省则取服务端 `DEFAULT_ORG_ID`。
+  - Response：更新后的完整知识记录 + 本次交易信息
+    ```json
+    {
+      "document": {
+        "doc_id": "med-guideline-001",
+        "version": 1,
+        "title": "急性冠脉综合征临床诊疗指南（2025版）",
+        "domain": "medical",
+        "author_org": "org1",
+        "author_msp_id": "Org1MSP",
+        "author_signature": "base64-signature...",
+        "merkle_root": "sha256-hex...",
+        "chunk_hashes": ["sha256-c0..."],
+        "chunk_count": 12,
+        "ipfs_cid": null,
+        "status": "APPROVED",
+        "required_approvals": 2,
+        "approvals": [
+          {
+            "org_id": "org2",
+            "msp_id": "Org2MSP",
+            "comment": "内容符合临床规范",
+            "reason": null,
+            "timestamp": "2026-12-10T12:00:00Z"
+          }
+        ],
+        "rejections": [],
+        "tx_id": "9f82ab...",
+        "block_number": 12,
+        "created_at": "2026-12-10T10:00:00Z",
+        "updated_at": "2026-12-10T12:00:00Z"
+      },
+      "tx_id": "a71cd...",
+      "block_number": 13
+    }
+    ```
 
 ### 3.3 一键投毒攻击模拟（Demo 与实验专用）
 - `POST /api/v1/attacks/simulate`
@@ -221,3 +347,27 @@
 ### 3.5 审计告警与实验指标
 - `GET /api/v1/alerts`：获取链上全部投毒拦截告警记录。
 - `GET /api/v1/metrics/experiments`：读取 `experiments/outputs/summary.json` 供前端实验大屏渲染图表。
+
+### 3.6 统一错误响应与状态码
+
+所有非 `2xx` 响应统一为下列结构，前端按 `error.code` 分支处理，不要解析 `message` 文本：
+
+```json
+{
+  "error": {
+    "code": "DEPENDENCY_UNAVAILABLE",
+    "message": "知识入库与链上治理管线尚未接入，文档登记/审核接口暂不可用",
+    "component": "knowledge-pipeline",
+    "required_issue": "#15, #10",
+    "fields": [{ "field": "org_id", "message": "Input should be 'org1', 'org2' or 'org3'" }]
+  }
+}
+```
+
+| HTTP | `error.code` | 含义 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | 语义非法（例如请求体 `org_id` 与 `X-Org-Id` 请求头不一致） |
+| 404 | `NOT_FOUND` | 资源不存在 |
+| 409 | `CONFLICT` | 状态迁移冲突（重复投票、版本回滚等） |
+| 422 | `INVALID_REQUEST` | 字段校验失败，`fields` 列出具体字段与原因 |
+| 503 | `DEPENDENCY_UNAVAILABLE` | 下游依赖（入库管线 / Fabric Gateway / 向量库）未接入或不可用，`required_issue` 指出解锁所需 Issue |
