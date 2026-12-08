@@ -1,0 +1,77 @@
+name: trustrag-ca
+
+networks:
+  trustrag:
+    name: trustrag
+
+x-ca-common: &ca-common
+  image: hyperledger/fabric-ca:${FABRIC_CA_VERSION:-1.5.23}
+  restart: unless-stopped
+  user: "${TRUSTRAG_UID:-1000}:${TRUSTRAG_GID:-1000}"
+  networks:
+    - trustrag
+
+services:
+  ca_org1:
+    <<: *ca-common
+    container_name: ca_org1
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca-org1
+      FABRIC_CA_SERVER_CSR_CN: ca-org1
+      FABRIC_CA_SERVER_CSR_HOSTS: localhost,127.0.0.1,ca_org1
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_PORT: "7054"
+    command: fabric-ca-server start -b admin:adminpw
+    ports:
+      - "7054:7054"
+    volumes:
+      - ../organizations/fabric-ca/org1:/etc/hyperledger/fabric-ca-server
+
+  ca_org2:
+    <<: *ca-common
+    container_name: ca_org2
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca-org2
+      FABRIC_CA_SERVER_CSR_CN: ca-org2
+      FABRIC_CA_SERVER_CSR_HOSTS: localhost,127.0.0.1,ca_org2
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_PORT: "8054"
+    command: fabric-ca-server start -b admin:adminpw
+    ports:
+      - "8054:8054"
+    volumes:
+      - ../organizations/fabric-ca/org2:/etc/hyperledger/fabric-ca-server
+
+  ca_org3:
+    <<: *ca-common
+    container_name: ca_org3
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca-org3
+      FABRIC_CA_SERVER_CSR_CN: ca-org3
+      FABRIC_CA_SERVER_CSR_HOSTS: localhost,127.0.0.1,ca_org3
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_PORT: "9054"
+    command: fabric-ca-server start -b admin:adminpw
+    ports:
+      - "9054:9054"
+    volumes:
+      - ../organizations/fabric-ca/org3:/etc/hyperledger/fabric-ca-server
+
+  ca_orderer:
+    <<: *ca-common
+    container_name: ca_orderer
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca-orderer
+      FABRIC_CA_SERVER_CSR_CN: ca-orderer
+      FABRIC_CA_SERVER_CSR_HOSTS: localhost,127.0.0.1,ca_orderer
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_PORT: "10054"
+    command: fabric-ca-server start -b admin:adminpw
+    ports:
+      - "10054:10054"
+    volumes:
+      - ../organizations/fabric-ca/orderer:/etc/hyperledger/fabric-ca-server
