@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { hashText, merkleRoot } from '../lib/crypto';
+import type { DocumentSummary } from '../types/api';
+import { CORPUS_DOCUMENTS } from './demoCorpus';
 import { ApiError } from './errors';
 import { MockBackend } from './mockBackend';
+import { DEMO_SEED, corpusParagraphs } from './mockData';
 
 const fresh = () => new MockBackend({ now: () => new Date('2026-12-08T00:00:00Z') });
+
+/** 按状态挑选演示文档，避免测试依赖具体语料条目。 */
+function pick(backend: MockBackend, predicate: (doc: DocumentSummary) => boolean): DocumentSummary {
+  const doc = backend.listDocuments({ limit: 100 }).items.find(predicate);
+  if (!doc) throw new Error('演示剧本中缺少满足条件的文档');
+  return doc;
+}
+
+/** 有版本演进的演示文档（第一篇 Org1 语料）。 */
+const VERSIONED_DOC = CORPUS_DOCUMENTS.find((doc) => doc.org_id === 'org1')!;
 
 function expectApiError(action: () => unknown, status: number, code: string) {
   try {
@@ -20,9 +33,9 @@ describe('内置演示账本', () => {
   it('初始剧本生成与契约一致的总览数据，并标注为 mock', () => {
     const overview = fresh().overview();
     expect(overview).toMatchObject({
-      block_height: 16,
+      block_height: DEMO_SEED.length,
       active_orgs: 3,
-      documents: { total: 5, approved: 2, pending: 2, rejected: 1, revoked: 0 },
+      documents: { total: CORPUS_DOCUMENTS.length, approved: CORPUS_DOCUMENTS.length - 5, pending: 3, rejected: 1, revoked: 1 },
       tampered_chunks: 0,
       alerts_total: 2,
       data_source: 'mock',
@@ -40,49 +53,51 @@ describe('内置演示账本', () => {
     }
   });
 
-  it('保留版本演进：旧版吊销、新版批准', () => {
-    const versions = fresh().documentHistory('hospital-archive-guide').versions;
-    expect(versions.map((record) => [record.version, record.status])).toEqual([
-      [1, 'REVOKED'],
-      [2, 'APPROVED'],
+  it('保留版本演进：v1 取原文前若干段并被吊销，v2 为完整原文并已批准', () => {
+    const versions = fresh().documentHistory(VERSIONED_DOC.doc_id).versions;
+    const paragraphs = corpusParagraphs(VERSIONED_DOC.content);
+    expect(versions.map((record) => [record.version, record.status, record.chunk_count])).toEqual([
+      [1, 'REVOKED', paragraphs.length - 1],
+      [2, 'APPROVED', paragraphs.length],
     ]);
+    expect(versions[1].chunk_hashes).toEqual(paragraphs.map(hashText));
   });
 });
 
 describe('多机构背书规则', () => {
+  const partial = (doc: DocumentSummary) => doc.status === 'PENDING' && doc.author_org === 'org1' && doc.approval_count === 1;
+
   it('达到 k-of-n 门槛后自动批准', () => {
     const backend = fresh();
-    const result = backend.approveDocument('clinical-records-sharing', { version: 1, comment: '复核通过' }, 'org3');
+    const doc = pick(backend, partial);
+    const result = backend.approveDocument(doc.doc_id, { version: 1, comment: '复核通过' }, 'org3');
     expect(result.document.status).toBe('APPROVED');
     expect(result.document.approvals.map((vote) => vote.org_id)).toEqual(['org2', 'org3']);
-    expect(result.block_number).toBe(17);
+    expect(result.block_number).toBe(DEMO_SEED.length + 1);
   });
 
   it('拒绝无审核角色、自我背书、重复投票与身份不一致', () => {
     const backend = fresh();
-    expectApiError(() => backend.approveDocument('clinical-records-sharing', { version: 1 }, 'org1'), 403, 'FORBIDDEN');
-    expectApiError(() => backend.approveDocument('blockchain-course-lab', { version: 1 }, 'org2'), 403, 'FORBIDDEN');
-    expectApiError(() => backend.approveDocument('clinical-records-sharing', { version: 1 }, 'org2'), 409, 'CONFLICT');
-    expectApiError(
-      () => backend.approveDocument('clinical-records-sharing', { version: 1, org_id: 'org3' }, 'org2'),
-      400,
-      'INVALID_REQUEST',
-    );
+    const doc = pick(backend, partial).doc_id;
+    const ownByOrg2 = pick(backend, (summary) => summary.status === 'PENDING' && summary.author_org === 'org2').doc_id;
+    expectApiError(() => backend.approveDocument(doc, { version: 1 }, 'org1'), 403, 'FORBIDDEN');
+    expectApiError(() => backend.approveDocument(ownByOrg2, { version: 1 }, 'org2'), 403, 'FORBIDDEN');
+    expectApiError(() => backend.approveDocument(doc, { version: 1 }, 'org2'), 409, 'CONFLICT');
+    expectApiError(() => backend.approveDocument(doc, { version: 1, org_id: 'org3' }, 'org2'), 400, 'INVALID_REQUEST');
     expectApiError(() => backend.approveDocument('missing-doc', { version: 1 }, 'org3'), 404, 'NOT_FOUND');
   });
 
   it('仅审计机构可吊销已批准版本', () => {
     const backend = fresh();
-    expectApiError(() => backend.revokeDocument('campus-lab-safety', { version: 1 }, 'org2'), 403, 'FORBIDDEN');
-    expect(backend.revokeDocument('campus-lab-safety', { version: 1, reason: '演示吊销' }, 'org3').document.status).toBe(
-      'REVOKED',
-    );
+    const doc = pick(backend, (summary) => summary.status === 'APPROVED' && summary.author_org === 'org2').doc_id;
+    expectApiError(() => backend.revokeDocument(doc, { version: 1 }, 'org2'), 403, 'FORBIDDEN');
+    expect(backend.revokeDocument(doc, { version: 1, reason: '演示吊销' }, 'org3').document.status).toBe('REVOKED');
   });
 
   it('同一文档再次登记会生成新版本', () => {
     const backend = fresh();
     const created = backend.createDocument(
-      { title: '院史档案借阅指引', domain: 'medical', content: '第一段。\n\n第二段。', org_id: 'org1', doc_id: 'hospital-archive-guide' },
+      { title: VERSIONED_DOC.title, domain: 'medical', content: '第一段。\n\n第二段。', org_id: 'org1', doc_id: VERSIONED_DOC.doc_id },
       'org1',
     );
     expect(created).toMatchObject({ version: 3, status: 'PENDING', chunk_count: 2 });
@@ -91,16 +106,16 @@ describe('多机构背书规则', () => {
 });
 
 describe('投毒攻防与检索期验真', () => {
-  const query = '进入实验室前需要完成什么培训？';
-
   it('文本篡改：传统 RAG 被误导，可信 RAG 拦截并告警上链', () => {
     const backend = fresh();
-    const attack = backend.simulateAttack({ attack_type: 'tamper_text', poison_ratio: 0.15 });
+    const attack = backend.simulateAttack({ attack_type: 'tamper_text', poison_ratio: 0.01 });
     expect(attack.diffs).toHaveLength(1);
     const [diff] = attack.diffs;
-    expect(diff.chunk_id).toBe('campus-lab-safety#v1#0');
+    const source = CORPUS_DOCUMENTS.find((doc) => doc.doc_id === diff.doc_id)!;
+    expect(corpusParagraphs(source.content)).toContain(diff.original_text);
     expect(diff.original_hash).toBe(hashText(diff.original_text ?? ''));
     expect(diff.poisoned_hash).not.toBe(diff.original_hash);
+    const query = diff.original_text ?? '';
 
     const traditional = backend.ragQuery({ query, mode: 'traditional', top_k: 3 }, 'org3');
     expect(traditional.used_chunks.some((chunk) => chunk.chunk_id === diff.chunk_id && !chunk.verified)).toBe(true);
@@ -114,8 +129,8 @@ describe('投毒攻防与检索期验真', () => {
     expect(backend.overview().tampered_chunks).toBe(1);
     const alerts = backend.listAlerts();
     expect(alerts.items.find((alert) => alert.tx_id === blocked?.alert_tx_id)).toMatchObject({
-      doc_id: 'campus-lab-safety',
-      chunk_index: 0,
+      doc_id: diff.doc_id,
+      chunk_index: diff.chunk_index,
       reason: 'HASH_MISMATCH',
       detected_by_org: 'org3',
     });
@@ -131,8 +146,9 @@ describe('投毒攻防与检索期验真', () => {
   it('过期版本与未登记注入均被拦截，原因分别标注', () => {
     const backend = fresh();
     backend.simulateAttack({ attack_type: 'stale_version', poison_ratio: 1 });
-    backend.simulateAttack({ attack_type: 'unapproved_inject', poison_ratio: 0.15 });
-    const result = backend.ragQuery({ query: '档案阅览时间是什么时候？', mode: 'trusted', top_k: 5 }, 'org3');
+    backend.simulateAttack({ attack_type: 'unapproved_inject', poison_ratio: 0.01 });
+    const query = corpusParagraphs(VERSIONED_DOC.content)[0];
+    const result = backend.ragQuery({ query, mode: 'trusted', top_k: 5 }, 'org3');
     const reasons = new Set(result.blocked_chunks.map((chunk) => chunk.reason));
     expect(reasons.has('REVOKED_OR_STALE')).toBe(true);
     expect(backend.attackStatus().attack_types).toEqual(['stale_version', 'unapproved_inject']);
