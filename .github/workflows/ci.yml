@@ -68,6 +68,9 @@ jobs:
         run: |
           python3 -c "import json; json.load(open('.github/labels.json'))"
           bash -n .githooks/commit-msg
+          if [ -d scripts ]; then
+            find scripts -name '*.sh' -exec bash -n {} +
+          fi
           if [ -d blockchain/network ]; then
             find blockchain/network -name '*.sh' -exec bash -n {} +
           fi
@@ -77,6 +80,9 @@ jobs:
         run: |
           if command -v docker >/dev/null 2>&1 && [ -f compose.yaml ]; then
             docker compose -f compose.yaml config -q
+            if [ -f compose.live.yaml ]; then
+              docker compose -f compose.yaml -f compose.live.yaml config -q
+            fi
           fi
 
   go-chaincode:
@@ -200,10 +206,48 @@ jobs:
             npm run build --if-present
           fi
 
+  smoke:
+    name: E2E Smoke Test (Mock Mode)
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install RAG Backend dependencies
+        working-directory: services/rag-backend
+        run: pip install -r requirements.txt
+      - name: Run full-stack smoke test (Gateway + RAG Backend)
+        run: |
+          (cd services/fabric-gateway && FABRIC_MODE=mock FABRIC_GATEWAY_PORT=8080 go run ./cmd/server) >/tmp/gateway.log 2>&1 &
+          GW_PID=$!
+          (cd services/rag-backend && FABRIC_MODE=mock QDRANT_MODE=memory uvicorn app.main:app --host 127.0.0.1 --port 8000) >/tmp/backend.log 2>&1 &
+          BE_PID=$!
+          trap 'kill $GW_PID $BE_PID 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/api/fabric/health >/dev/null && curl -sf http://127.0.0.1:8000/api/v1/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          if ! ./scripts/smoke-test.sh; then
+            echo "=== Gateway Log ===" && cat /tmp/gateway.log
+            echo "=== Backend Log ===" && cat /tmp/backend.log
+            exit 1
+          fi
+
   ci-pass:
     name: CI Summary
     if: always()
-    needs: [changes, docs, go-chaincode, go-gateway, python-rag, python-experiments, web]
+    needs: [changes, docs, go-chaincode, go-gateway, python-rag, python-experiments, web, smoke]
     runs-on: ubuntu-latest
     steps:
       - name: Check all executed jobs succeeded
@@ -215,7 +259,8 @@ jobs:
             "${{ needs.go-gateway.result }}" \
             "${{ needs.python-rag.result }}" \
             "${{ needs.python-experiments.result }}" \
-            "${{ needs.web.result }}"; do
+            "${{ needs.web.result }}" \
+            "${{ needs.smoke.result }}"; do
             if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
               echo "CI failed: job result was $r"
               exit 1

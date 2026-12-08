@@ -1,0 +1,29 @@
+# Live 模式叠加编排：连接真实 Hyperledger Fabric 2.5 网络与远程 Qdrant
+# 使用前先启动许可链网络：./blockchain/network/network.sh up createChannel
+# 启动命令：docker compose -f compose.yaml -f compose.live.yaml up -d --build
+
+services:
+  fabric-gateway:
+    environment:
+      FABRIC_MODE: live
+      FABRIC_CHANNEL: ${FABRIC_CHANNEL:-ragchannel}
+      FABRIC_CHAINCODE: ${FABRIC_CHAINCODE:-trustrag}
+      FABRIC_CRYPTO_ROOT: /fabric/organizations
+      FABRIC_CONNECTION_PROFILES: /fabric/connection-profiles
+    volumes:
+      - ./blockchain/network/organizations:/fabric/organizations:ro
+      - ./blockchain/network/connection-profiles:/fabric/connection-profiles:ro
+    networks:
+      - default
+      - trustrag
+
+  rag-backend:
+    environment:
+      FABRIC_MODE: live
+      QDRANT_MODE: remote
+      QDRANT_URL: http://qdrant:6333
+
+networks:
+  trustrag:
+    external: true
+    name: trustrag
