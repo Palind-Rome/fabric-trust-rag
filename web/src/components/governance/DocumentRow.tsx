@@ -1,4 +1,4 @@
-import { Ban, Check, ChevronDown, CircleCheck, CircleX, ThumbsDown, X } from 'lucide-react';
+import { Ban, Check, ChevronDown, CircleCheck, CircleX, History, ThumbsDown, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ORGANIZATIONS } from '../../config/orgs';
 import { merkleRoot } from '../../lib/crypto';
@@ -120,10 +120,12 @@ export interface DocumentRowProps {
   onToggle: () => void;
   busyAction: GovernanceAction | null;
   onAction: (action: GovernanceAction, note: string) => void;
+  /** 打开版本溯源与哈希核验弹窗。 */
+  onTrace: () => void;
 }
 
 /** 文档列表中的一行：背书进度、按当前机构身份启用的批准 / 驳回 / 吊销操作与链上详情。 */
-export function DocumentRow({ doc, record, recordError, orgId, expanded, onToggle, busyAction, onAction }: DocumentRowProps) {
+export function DocumentRow({ doc, record, recordError, orgId, expanded, onToggle, busyAction, onAction, onTrace }: DocumentRowProps) {
   const id = useId();
   const [noteAction, setNoteAction] = useState<Exclude<GovernanceAction, 'approve'> | null>(null);
   const [note, setNote] = useState('');
@@ -180,6 +182,15 @@ export function DocumentRow({ doc, record, recordError, orgId, expanded, onToggl
           </div>
 
           <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={onTrace}
+              title="查看版本演进并核对切片哈希与 Merkle 根"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm font-semibold hover:bg-canvas"
+            >
+              <History aria-hidden="true" className="size-4" />
+              溯源
+            </button>
             {(['approve', 'reject', 'revoke'] as const).map((action) => {
               const permission = actionPermission(action, votable, orgId);
               const Icon = ACTION_ICONS[action];
