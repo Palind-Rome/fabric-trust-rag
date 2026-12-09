@@ -1,9 +1,10 @@
 import { Navigate, createBrowserRouter } from 'react-router';
 import { AppLayout } from './layouts/AppLayout';
 import AttackLabPage from './pages/AttackLabPage';
+import { AuditTimelinePage } from './pages/AuditTimelinePage';
 import { GovernancePage } from './pages/GovernancePage';
 import { OverviewPage } from './pages/OverviewPage';
-import { AuditPage, RagComparePage } from './pages/placeholders';
+import { RagComparePage } from './pages/placeholders';
 import { NotFoundPage, RouteErrorPage } from './pages/StatusPages';
 
 export const router = createBrowserRouter([
@@ -17,7 +18,7 @@ export const router = createBrowserRouter([
       { path: 'governance', element: <GovernancePage /> },
       { path: 'attack-lab', element: <AttackLabPage /> },
       { path: 'rag-compare', element: <RagComparePage /> },
-      { path: 'audit', element: <AuditPage /> },
+      { path: 'audit', element: <AuditTimelinePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -119,20 +119,66 @@ function assertSha256Hex(value: string, label: string): string {
  * 父节点 = SHA-256(左子节点字节 ‖ 右子节点字节)，奇数层复制末节点，单叶子时根即叶子。
  */
 export function merkleRoot(leafHashes: readonly string[]): string {
+  const levels = merkleLevels(leafHashes);
+  return levels[levels.length - 1][0];
+}
+
+/** 两个子节点合并为父节点：SHA-256(左 32 字节 ‖ 右 32 字节)。 */
+export function hashPair(left: string, right: string): string {
+  const pair = new Uint8Array(64);
+  pair.set(hexToBytes(assertSha256Hex(left, '左子节点')), 0);
+  pair.set(hexToBytes(assertSha256Hex(right, '右子节点')), 32);
+  return sha256Hex(pair);
+}
+
+/**
+ * Merkle 树的全部层级：levels[0] 为叶子层，最后一层只有根。
+ * 每层保存配对前的节点；节点数为奇数时末节点与自身配对（不在层内重复存储）。
+ */
+export function merkleLevels(leafHashes: readonly string[]): string[][] {
   if (leafHashes.length === 0) throw new RangeError('leafHashes 不能为空');
-  let level = leafHashes.map((leaf, index) => assertSha256Hex(leaf, `第 ${index} 个叶子哈希`));
-  while (level.length > 1) {
-    if (level.length % 2 === 1) level = [...level, level[level.length - 1]];
+  const levels = [leafHashes.map((leaf, index) => assertSha256Hex(leaf, `第 ${index} 个叶子哈希`))];
+  while (levels[levels.length - 1].length > 1) {
+    const level = levels[levels.length - 1];
     const next: string[] = [];
-    for (let i = 0; i < level.length; i += 2) {
-      const pair = new Uint8Array(64);
-      pair.set(hexToBytes(level[i]), 0);
-      pair.set(hexToBytes(level[i + 1]), 32);
-      next.push(sha256Hex(pair));
-    }
-    level = next;
+    for (let i = 0; i < level.length; i += 2) next.push(hashPair(level[i], level[i + 1] ?? level[i]));
+    levels.push(next);
   }
-  return level[0];
+  return levels;
+}
+
+export interface MerkleProofStep {
+  /** 当前节点所在层（0 为叶子层）。 */
+  level: number;
+  node: string;
+  sibling: string;
+  /** 兄弟节点在左侧还是右侧；`self` 表示奇数层末节点与自身配对。 */
+  position: 'left' | 'right' | 'self';
+  parent: string;
+}
+
+/** 第 index 个叶子到根的 Merkle 证明路径，可逐层复算验证。 */
+export function merkleProof(leafHashes: readonly string[], index: number): MerkleProofStep[] {
+  const levels = merkleLevels(leafHashes);
+  if (!Number.isInteger(index) || index < 0 || index >= levels[0].length) {
+    throw new RangeError(`切片序号 ${index} 超出范围`);
+  }
+  const steps: MerkleProofStep[] = [];
+  for (let level = 0; level < levels.length - 1; level++) {
+    const position = index >> level;
+    const nodes = levels[level];
+    const isRight = position % 2 === 1;
+    const siblingIndex = isRight ? position - 1 : position + 1;
+    const hasSibling = siblingIndex < nodes.length;
+    steps.push({
+      level,
+      node: nodes[position],
+      sibling: hasSibling ? nodes[siblingIndex] : nodes[position],
+      position: !hasSibling ? 'self' : isRight ? 'left' : 'right',
+      parent: levels[level + 1][position >> 1],
+    });
+  }
+  return steps;
 }
 
 /** 规范切片 ID：`{doc_id}#v{version}#{chunk_index}`。 */

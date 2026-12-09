@@ -1,6 +1,7 @@
 import { ClipboardCheck, RefreshCw } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ContributionForm } from '../components/governance/ContributionForm';
+import { DocumentHistoryModal } from '../components/DocumentHistoryModal';
 import { DocumentRow } from '../components/governance/DocumentRow';
 import { DataSourceTag } from '../components/ui/Badges';
 import { ErrorPanel, LoadingBlock, Notice, type NoticeTone } from '../components/ui/Feedback';
@@ -33,6 +34,7 @@ export function GovernancePage() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState<{ docId: string; action: GovernanceAction } | null>(null);
   const [feedback, setFeedback] = useState<{ tone: NoticeTone; message: ReactNode } | null>(null);
+  const [traceDocId, setTraceDocId] = useState<string | null>(null);
 
   const list = useApiQuery(`governance:${filter}`, (client) =>
     client.listDocuments({ status: filter === 'ALL' ? undefined : filter, limit: 50 }),
@@ -201,6 +203,7 @@ export function GovernancePage() {
                     onToggle={() => setExpanded((current) => (current === doc.doc_id ? null : doc.doc_id))}
                     busyAction={busy?.docId === doc.doc_id ? busy.action : null}
                     onAction={(action, note) => void runAction(doc, action, note)}
+                    onTrace={() => setTraceDocId(doc.doc_id)}
                   />
                 );
               })}
@@ -208,6 +211,8 @@ export function GovernancePage() {
           )}
         </section>
       </div>
+
+      <DocumentHistoryModal docId={traceDocId} onClose={() => setTraceDocId(null)} />
     </div>
   );
 }

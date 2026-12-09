@@ -1,4 +1,4 @@
-import { Columns3, ScrollText } from 'lucide-react';
+import { ArrowUpRight, ChartColumn, Columns3 } from 'lucide-react';
 import { PagePlaceholder } from '../components/PagePlaceholder';
 
 export function RagComparePage() {
@@ -20,23 +20,33 @@ export function RagComparePage() {
   );
 }
 
-export function AuditPage() {
+/** 审计与实验大屏中的实验指标区域，占位待 #27 实现。 */
+export function ExperimentMetricsSection() {
   return (
-    <PagePlaceholder
-      title="审计与实验大屏"
-      description="链上投毒告警时间线、文档版本演进与切片哈希核验，以及 5%–30% 投毒实验评估指标。"
-      icon={ScrollText}
-      issues={[
-        { number: 24, owner: '@FEnjoyit', title: '链上审计告警时间线与切片哈希核验' },
-        { number: 27, owner: '@Aphrody-Dy', title: '实验评估指标可视化大屏' },
-      ]}
-      wireframe={[
-        { label: '链上审计告警时间线', span: 3, tall: true },
-        { label: '文档版本演进 / 切片哈希核验', span: 3, tall: true },
-        { label: '投毒拦截率 · 攻击成功率 · 误报率', span: 3 },
-        { label: 'RAGAs 质量与延迟指标', span: 3 },
-      ]}
-      endpoints={['GET /api/v1/alerts', 'GET /api/v1/documents/{doc_id}/history', 'GET /api/v1/metrics/experiments']}
-    />
+    <section aria-labelledby="metrics-title" className="rounded-2xl border-2 border-dashed border-line bg-surface/60 p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <ChartColumn aria-hidden="true" className="size-5 text-muted" />
+        <h2 id="metrics-title" className="text-lg font-bold">
+          实验评估指标
+        </h2>
+        <span className="rounded-full border border-warn-200 bg-warn-50 px-2.5 py-0.5 text-xs font-semibold text-warn-700">
+          开发中
+        </span>
+      </div>
+      <p className="mt-1.5 text-sm text-muted">
+        5%–30% 投毒比例下的投毒拦截率、攻击成功率、误报率，以及 RAGAs 问答质量与验真延迟，数据来自{' '}
+        <code className="font-mono text-xs">GET /api/v1/metrics/experiments</code>。由{' '}
+        <a
+          href="https://github.com/Palind-Rome/fabric-trust-rag/issues/27"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-0.5 font-semibold text-ink underline underline-offset-2"
+        >
+          #27
+          <ArrowUpRight aria-hidden="true" className="size-3.5" />
+        </a>
+        （@Aphrody-Dy）实现。
+      </p>
+    </section>
   );
 }
