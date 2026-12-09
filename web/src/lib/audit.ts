@@ -1,8 +1,26 @@
 /**
- * 审计与溯源的展示规则：告警原因说明、哈希逐字符比对、版本间切片变化。
+ * 审计与溯源的展示规则：告警原因说明、告警交易定位、哈希逐字符比对、版本间切片变化。
  */
 import type { Tone } from '../context/connection';
-import type { DocumentRecord, VerifyReason } from '../types/api';
+import type { AlertRecord, DocumentRecord, VerifyReason } from '../types/api';
+
+/** 审计页定位告警所用的查询参数名：`/audit?tx=<告警交易 ID>`。 */
+export const AUDIT_TX_PARAM = 'tx';
+
+/**
+ * 指向某条告警的审计页链接。问答结果里被拦截的切片可用 `blocked_chunks[].alert_tx_id`
+ * 跳转到这里，审计页会滚动并高亮 `tx_id` 相同的告警。
+ */
+export function auditAlertHref(alertTxId: string): string {
+  return `/audit?${new URLSearchParams({ [AUDIT_TX_PARAM]: alertTxId.trim() })}`;
+}
+
+/** 按告警交易 ID 查找告警（契约：`AlertRecord.tx_id` 与 `BlockedChunk.alert_tx_id` 为同一交易）。 */
+export function findAlertByTx(alerts: readonly AlertRecord[], txId: string): AlertRecord | undefined {
+  const target = txId.trim().toLowerCase();
+  if (!target) return undefined;
+  return alerts.find((alert) => alert.tx_id.toLowerCase() === target);
+}
 
 export interface ReasonMeta {
   /** 验真失败原因。 */

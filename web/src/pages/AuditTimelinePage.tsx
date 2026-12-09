@@ -1,13 +1,15 @@
-import { FileSearch, RefreshCw, ScrollText, Search } from 'lucide-react';
+import { Crosshair, FileSearch, RefreshCw, ScrollText, Search } from 'lucide-react';
 import { useId, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { AlertCard } from '../components/audit/AlertCard';
 import { DocumentHistoryModal, type HistoryFocus } from '../components/DocumentHistoryModal';
 import { DataSourceTag, StatusBadge } from '../components/ui/Badges';
 import { ErrorPanel, LoadingBlock } from '../components/ui/Feedback';
+import { TONE_STYLES } from '../components/ui/tone';
 import { useApiQuery } from '../hooks/useApiQuery';
-import { REASON_META } from '../lib/audit';
+import { AUDIT_TX_PARAM, REASON_META, findAlertByTx } from '../lib/audit';
 import { formatDateTime } from '../lib/format';
-import type { VerifyReason } from '../types/api';
+import type { AlertRecord, VerifyReason } from '../types/api';
 import { ExperimentMetricsSection } from './placeholders';
 
 const REFRESH_MS = 10_000;
@@ -22,11 +24,21 @@ export function AuditTimelinePage() {
   const [filter, setFilter] = useState<ReasonFilter>('ALL');
   const [search, setSearch] = useState('');
   const [trace, setTrace] = useState<{ docId: string; focus: HistoryFocus | null } | null>(null);
+  // 问答结果里被拦截的切片带 `alert_tx_id`，通过 `/audit?tx=<alert_tx_id>` 定位到 `tx_id` 相同的告警。
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusTx = searchParams.get(AUDIT_TX_PARAM)?.trim() ?? '';
 
   const items = alerts.data?.items ?? [];
   const counts = new Map<VerifyReason, number>();
   for (const alert of items) counts.set(alert.reason, (counts.get(alert.reason) ?? 0) + 1);
   const visible = filter === 'ALL' ? items : items.filter((alert) => alert.reason === filter);
+  const focused = focusTx ? findAlertByTx(items, focusTx) : undefined;
+
+  const clearFocus = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete(AUDIT_TX_PARAM);
+    setSearchParams(next, { replace: true });
+  };
 
   const keyword = search.trim().toLowerCase();
   const docs = [...(documents.data?.items ?? [])]
@@ -92,6 +104,16 @@ export function AuditTimelinePage() {
             </div>
           </div>
 
+          {focusTx && alerts.data && (
+            <TxFocusBanner
+              txId={focusTx}
+              alert={focused}
+              hiddenByFilter={focused !== undefined && !visible.includes(focused)}
+              onShowAll={() => setFilter('ALL')}
+              onClear={clearFocus}
+            />
+          )}
+
           {alerts.error !== undefined && (
             <div className="mt-4">
               <ErrorPanel error={alerts.error} onRetry={alerts.reload} title={alerts.data ? '刷新失败，当前显示上一次的数据' : '告警加载失败'} />
@@ -111,6 +133,7 @@ export function AuditTimelinePage() {
                   <span aria-hidden="true" className="absolute top-5 -left-[27px] size-3 rounded-full border-2 border-canvas bg-alert-500" />
                   <AlertCard
                     alert={alert}
+                    focused={alert.alert_id === focused?.alert_id}
                     onTrace={() =>
                       setTrace({
                         docId: alert.doc_id,
@@ -191,6 +214,59 @@ export function AuditTimelinePage() {
       </div>
 
       <DocumentHistoryModal docId={trace?.docId ?? null} focus={trace?.focus ?? null} onClose={() => setTrace(null)} />
+    </div>
+  );
+}
+
+/** `?tx=` 定位结果：找到时说明定位到的切片，找不到时明确告知并等待自动刷新读到。 */
+function TxFocusBanner({
+  txId,
+  alert,
+  hiddenByFilter,
+  onShowAll,
+  onClear,
+}: {
+  txId: string;
+  alert: AlertRecord | undefined;
+  hiddenByFilter: boolean;
+  onShowAll: () => void;
+  onClear: () => void;
+}) {
+  const tone = alert && !hiddenByFilter ? 'info' : 'warn';
+  const action = 'cursor-pointer rounded-lg border border-current/25 bg-surface px-2.5 py-1 text-sm font-semibold hover:bg-canvas';
+  return (
+    <div role="status" className={`mt-4 flex flex-wrap items-start gap-3 rounded-2xl border px-4 py-3 text-sm ${TONE_STYLES[tone].banner}`}>
+      <Crosshair aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+      <div className="min-w-0 flex-1">
+        {alert ? (
+          <>
+            <p className="font-semibold">
+              已定位告警交易 <code className="font-mono font-normal break-all">{alert.tx_id}</code>
+            </p>
+            <p className="mt-0.5">
+              被拦截切片 <span className="font-mono">{`${alert.doc_id}#v${alert.version}#${alert.chunk_index}`}</span>
+              {hiddenByFilter ? '，但它被当前的告警原因筛选隐藏了。' : '，已在下方时间线中高亮。'}
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="font-semibold">
+              当前告警列表中没有交易 <code className="font-mono font-normal break-all">{txId}</code>
+            </p>
+            <p className="mt-0.5">告警上链和读回可能稍有延迟；页面每 10 秒自动刷新，读到后会自动定位。若一直没有出现，请核对交易 ID 是否来自本环境。</p>
+          </>
+        )}
+      </div>
+      <div className="flex shrink-0 gap-2">
+        {hiddenByFilter && (
+          <button type="button" onClick={onShowAll} className={action}>
+            显示全部
+          </button>
+        )}
+        <button type="button" onClick={onClear} className={action}>
+          取消定位
+        </button>
+      </div>
     </div>
   );
 }
