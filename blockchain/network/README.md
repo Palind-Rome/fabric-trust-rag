@@ -33,7 +33,11 @@ Linux amd64 使用 `hyperledger-fabric-linux-amd64-2.5.16.tar.gz` 与 `hyperledg
 docker pull hyperledger/fabric-peer:2.5.16
 docker pull hyperledger/fabric-orderer:2.5.16
 docker pull hyperledger/fabric-ca:1.5.23
+docker pull hyperledger/fabric-ccenv:2.5
+docker pull hyperledger/fabric-baseos:2.5
 ```
+
+`fabric-ccenv` 与 `fabric-baseos` 用于首次安装链码时编译 Go 代码。离线环境必须提前拉取，否则 Peer 会在构建链码镜像时失败。
 
 ## 快速开始
 
@@ -42,9 +46,21 @@ cd blockchain/network
 ./network.sh up createChannel
 ./network.sh status
 ./network.sh verify
+./network.sh deployCC
+./network.sh health
 ```
 
+`deployCC` 会打包 `blockchain/chaincode` 并安装到三个 Peer，依次完成三机构批准、通道提交与冒烟调用。`health` 检查八个容器、三机构通道、三机构链码以及冒烟文档查询。
+
 `status` 会显示四个 CA 容器、三个 Peer、一个 Orderer，以及每个 Peer 看到的 `ragchannel` 区块高度。首次创建通道后高度为 1。
+
+从零重建完整演示环境：
+
+```sh
+./network.sh reset
+```
+
+`reset` 依次执行 `down`、`up createChannel`、证书校验、`deployCC` 与 `health`。
 
 停止网络并清理证书与通道产物：
 
@@ -60,6 +76,9 @@ cd blockchain/network
 | `./network.sh up createChannel` | 在 `up` 的基础上创建 `ragchannel` 并让三个 Peer 加入 |
 | `./network.sh createChannel` | 对已经启动的网络创建通道，命令可重复执行 |
 | `./network.sh verify` | 校验机构证书链、NodeOU 与角色属性，并检查连接描述引用的文件 |
+| `./network.sh deployCC` | 打包、安装、批准并提交 `trustrag` 链码，随后登记冒烟文档 |
+| `./network.sh health` | 检查容器、通道、链码与冒烟文档，供答辩前自检 |
+| `./network.sh reset` | 清理旧账本并重建完整演示环境 |
 | `./network.sh status` | 查看容器状态、通道高度与 Orderer 通道列表 |
 | `./network.sh down` | 停止全部容器，删除数据卷、证书与通道产物 |
 
@@ -68,6 +87,19 @@ cd blockchain/network
 ```sh
 FABRIC_VERSION=2.5.16 FABRIC_CA_VERSION=1.5.23 ./network.sh up createChannel
 ```
+
+链码部署参数可通过环境变量覆盖：
+
+| 变量 | 默认值 | 作用 |
+| --- | --- | --- |
+| `CC_NAME` | `trustrag` | 链码名称 |
+| `CC_VERSION` | `1.0` | 链码版本 |
+| `CC_SEQUENCE` | `1` | 链码定义序列，升级时递增 |
+| `CC_LABEL` | `trustrag_1.0` | 链码包标签 |
+| `CC_POLICY` | `/Channel/Application/Endorsement` | 背书策略，引用通道配置中的 ImplicitMeta 策略 |
+| `SMOKE_DOC_ID` | `trustrag-smoke-doc` | 冒烟文档编号 |
+
+`/Channel/Application/Endorsement` 的规则为 `MAJORITY Endorsement`，三个机构中任意两个机构的 Peer 背书即可通过。`deploy-cc.sh` 的冒烟调用会同时收集三个机构的背书。
 
 ## 启动流程
 
@@ -99,7 +131,10 @@ blockchain/network/
 │   ├── generate-crypto.sh
 │   ├── register-identities.sh
 │   ├── create-channel.sh
-│   └── verify-pki.sh
+│   ├── verify-pki.sh
+│   ├── deploy-cc.sh
+│   ├── health-check.sh
+│   └── reset-demo.sh
 ├── organizations/          # 运行时生成，已被 .gitignore 忽略
 └── channel-artifacts/      # 运行时生成，已被 .gitignore 忽略
 ```
@@ -165,6 +200,5 @@ export FABRIC_IDENTITY=reviewer
 完全重置网络：
 
 ```sh
-./network.sh down
-./network.sh up createChannel
+./network.sh reset
 ```
