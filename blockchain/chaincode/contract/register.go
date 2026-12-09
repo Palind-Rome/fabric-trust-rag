@@ -197,6 +197,13 @@ func saveDocument(ctx contractapi.TransactionContextInterface, rec *KnowledgeRec
 	if err := ctx.GetStub().PutState(key, data); err != nil {
 		return fmt.Errorf("write document: %w", err)
 	}
+	historyKey, err := ctx.GetStub().CreateCompositeKey("documentHistory", []string{rec.DocID, strconv.Itoa(rec.Version), ctx.GetStub().GetTxID()})
+	if err != nil {
+		return err
+	}
+	if err := ctx.GetStub().PutState(historyKey, data); err != nil {
+		return fmt.Errorf("write document history: %w", err)
+	}
 	return nil
 }
 
