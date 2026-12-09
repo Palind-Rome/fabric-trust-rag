@@ -17,6 +17,15 @@ export ORGS_DIR="${NETWORK_DIR}/organizations"
 export FABRIC_CA_DIR="${ORGS_DIR}/fabric-ca"
 export ARTIFACTS_DIR="${NETWORK_DIR}/channel-artifacts"
 export CHANNEL_BLOCK="${ARTIFACTS_DIR}/${CHANNEL_NAME}.block"
+export CHAINCODE_DIR="${CHAINCODE_DIR:-${NETWORK_DIR}/../chaincode}"
+
+export CC_NAME="${CC_NAME:-trustrag}"
+export CC_VERSION="${CC_VERSION:-1.0}"
+export CC_SEQUENCE="${CC_SEQUENCE:-1}"
+export CC_LABEL="${CC_LABEL:-${CC_NAME}_${CC_VERSION}}"
+export CC_POLICY="${CC_POLICY:-/Channel/Application/Endorsement}"
+export CC_PACKAGE="${CC_PACKAGE:-${ARTIFACTS_DIR}/${CC_NAME}.tar.gz}"
+export SMOKE_DOC_ID="${SMOKE_DOC_ID:-trustrag-smoke-doc}"
 
 export COMPOSE_CA_FILE="${NETWORK_DIR}/docker/docker-compose-ca.yaml"
 export COMPOSE_NETWORK_FILE="${NETWORK_DIR}/docker/docker-compose-network.yaml"
@@ -215,6 +224,24 @@ peer_env() {
   export CORE_PEER_MSPCONFIGPATH="${root}/users/Admin@${domain}/msp"
   export CORE_PEER_ADDRESS="localhost:$(peer_port "$org")"
   export CORE_PEER_TLS_SERVERHOSTOVERRIDE="peer0.${domain}"
+}
+
+peer_tls_ca() {
+  local org="$1" domain
+  domain="$(org_domain "$org")"
+  echo "$(org_root "$org")/peers/peer0.${domain}/tls/ca.crt"
+}
+
+role_env() {
+  local org="$1" role="$2" domain
+  domain="$(org_domain "$org")"
+  export FABRIC_CFG_PATH="$FABRIC_PEER_CONFIG"
+  export CORE_PEER_TLS_ENABLED=true
+  export CORE_PEER_LOCALMSPID="$(org_msp_id "$org")"
+  export CORE_PEER_TLS_ROOTCERT_FILE="$(peer_tls_ca "$org")"
+  export CORE_PEER_MSPCONFIGPATH="$(role_user_dir "$org" "$role")/msp"
+  export CORE_PEER_ADDRESS="localhost:$(peer_port "$org")"
+  export CORE_PEER_TLS_SERVERHOSTOVERRIDE="localhost"
 }
 
 orderer_tls_ca() {

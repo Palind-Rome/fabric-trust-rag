@@ -13,6 +13,7 @@ usage() {
   up [createChannel]  启动 CA、Peer 与 Orderer，可选创建通道
   createChannel       在已启动的网络中创建通道 ${CHANNEL_NAME}
   verify              校验机构证书链、角色属性与连接描述
+  deployCC            打包、安装、批准并提交 ${CC_NAME} 链码
   status              查看容器、通道与区块高度
   down                停止容器并删除本地产物
 
@@ -163,6 +164,9 @@ case "${1:-}" in
     ;;
   verify)
     verify_network
+    ;;
+  deployCC)
+    bash "${SCRIPT_DIR}/scripts/deploy-cc.sh"
     ;;
   status)
     status_network
