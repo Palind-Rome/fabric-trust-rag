@@ -64,6 +64,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	// 把 X-Org-Id 请求头翻译成账本层可读的机构身份上下文（Issue #11）：
+	// live 模式需要用对应机构的 X.509 私钥签名交易，而 Ledger 接口方法签名保持不变，
+	// 因此机构信息通过 context 传递（见 internal/ledger/orgctx.go）。
+	// 请求头存在但机构未知时立即返回 400 —— 快速失败，绝不悄悄降级成默认身份。
+	if rawOrg := strings.TrimSpace(r.Header.Get("X-Org-Id")); rawOrg != "" {
+		orgCtx, _, err := ledger.WithOrgContext(r.Context(), rawOrg)
+		if err != nil {
+			writeLedgerError(w, err)
+			return
+		}
+		r = r.WithContext(orgCtx)
+	}
 	s.mux.ServeHTTP(w, r)
 }
 
