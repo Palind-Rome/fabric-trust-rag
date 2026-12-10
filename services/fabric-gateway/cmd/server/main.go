@@ -77,7 +77,24 @@ func main() {
 			log.Fatalf("[fabric-gateway] failed to initialize mock ledger: %v", err)
 		}
 	case "live":
-		log.Fatalf("[fabric-gateway] FABRIC_MODE=live requires Hyperledger Fabric 2.5 Gateway SDK adapter (see Issue #11); set FABRIC_MODE=mock for offline ledger mode")
+		// live 模式：加载真实 Fabric 2.5 连接配置（连接描述 + 环境变量），
+		// 为 Org1/Org2/Org3 分别建立 gRPC 连接与 Gateway 句柄。
+		// 任何配置或证书错误都在这里立刻失败（Fail Fast），
+		// 不允许带着半份配置提供服务——详见 internal/ledger/fabricconfig.go。
+		fabricCfg, cfgErr := ledger.LoadFabricConfig(os.Getenv)
+		if cfgErr != nil {
+			log.Fatalf("[fabric-gateway] invalid live Fabric config: %v", cfgErr)
+		}
+		fabric, liveErr := ledger.NewFabricLedger(context.Background(), fabricCfg)
+		if liveErr != nil {
+			log.Fatalf("[fabric-gateway] failed to connect Hyperledger Fabric: %v", liveErr)
+		}
+		defer fabric.Close()
+		// live 模式下通道/链码以配置加载结果为准（允许通过连接描述覆盖）。
+		channel, chaincode = fabricCfg.Channel, fabricCfg.Chaincode
+		backend = fabric
+		log.Printf("[fabric-gateway] live adapter ready: channel=%s chaincode=%s orgs=%v default_org=%s",
+			channel, chaincode, fabricCfg.OrgIDs(), fabricCfg.DefaultOrg)
 	default:
 		log.Fatalf("[fabric-gateway] unsupported FABRIC_MODE=%q (expected 'mock' or 'live')", mode)
 	}
