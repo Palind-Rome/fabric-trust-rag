@@ -152,8 +152,8 @@ func TestLoadFabricConfigEnvOnly(t *testing.T) {
 
 	cfg, err := LoadFabricConfig(envMap(map[string]string{
 		// 指向不存在的目录，模拟「没有连接描述」的情况。
-		"FABRIC_CONNECTION_PROFILES": filepath.Join(tmp, "no-such-dir"),
-		"FABRIC_ORG2_MSP_ID":         "Org2MSP",
+		"FABRIC_CONNECTION_PROFILES":  filepath.Join(tmp, "no-such-dir"),
+		"FABRIC_ORG2_MSP_ID":          "Org2MSP",
 		"FABRIC_ORG2_PEER_ENDPOINT":   "peer0.org2.trustrag.com:9051",
 		"FABRIC_ORG2_TLS_SERVER_NAME": "peer0.org2.trustrag.com",
 		"FABRIC_ORG2_TLS_CA_CERT":     ca,
@@ -248,7 +248,7 @@ func TestLoadFabricConfigRejectsBadTimeout(t *testing.T) {
 	_, profilesDir := newProfileTree(t)
 	_, err := LoadFabricConfig(envMap(map[string]string{
 		"FABRIC_CONNECTION_PROFILES": profilesDir,
-		"FABRIC_EVALUATE_TIMEOUT":     "not-a-duration",
+		"FABRIC_EVALUATE_TIMEOUT":    "not-a-duration",
 	}))
 	if !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("应返回 ErrInvalidRequest, got %v", err)
