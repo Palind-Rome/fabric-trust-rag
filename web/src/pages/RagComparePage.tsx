@@ -100,6 +100,11 @@ export function RagComparePage() {
   const trusted = results.find((result) => result.mode === 'trusted');
   const blocked = trusted?.blocked_chunks ?? [];
   const hasData = compare.data !== undefined;
+  // `useApiQuery` 在新请求完成前保留上一份 data，结果区必须以 data.query 标注，
+  // 否则切换问题后会把旧结果错标成新问题。
+  const resultQuery = compare.data?.query ?? submitted.query;
+  const resultStale = compare.loading && hasData;
+  const pendingNewQuery = resultStale && resultQuery !== submitted.query;
 
   function runCompare(query: string, nextTopK = topK) {
     const normalized = query.trim();
@@ -229,9 +234,20 @@ export function RagComparePage() {
         {hasData && (
           <>
             <p className="text-sm text-muted">
-              当前问题：<span className="font-semibold text-ink">{submitted.query}</span>
-              <span className="mx-1.5">·</span>Top-K <span className="font-mono font-semibold text-ink">{submitted.topK}</span>
+              当前结果对应问题：<span className="font-semibold text-ink">{resultQuery}</span>
+              <span className="mx-1.5">·</span>Top-K{' '}
+              {resultStale ? (
+                <span className="font-semibold text-ink">更新中</span>
+              ) : (
+                <span className="font-mono font-semibold text-ink">{submitted.topK}</span>
+              )}
             </p>
+
+            {resultStale && (
+              <div role="status" className={`mt-2 rounded-xl border px-3 py-2 text-sm font-semibold ${TONE_STYLES.info.banner}`}>
+                {pendingNewQuery ? '正在按新问题重新计算，下方暂为上一次结果。' : '正在重新计算，下方暂为上一次结果。'}
+              </div>
+            )}
 
             {blocked.length > 0 && (
               <div className="mt-3">
