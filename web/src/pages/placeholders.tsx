@@ -1,24 +1,4 @@
-import { ArrowUpRight, ChartColumn, Columns3 } from 'lucide-react';
-import { PagePlaceholder } from '../components/PagePlaceholder';
-
-export function RagComparePage() {
-  return (
-    <PagePlaceholder
-      title="三模式对比问答"
-      description="同一问题同屏对比传统 RAG、基础区块链 RAG 与可信防投毒 RAG 的回答、凭证与拦截告警。"
-      icon={Columns3}
-      issues={[{ number: 26, owner: '@Aphrody-Dy', title: '三模式 RAG 同屏对比问答' }]}
-      wireframe={[
-        { label: '提问输入与 Top-K 设置', span: 6 },
-        { label: '传统 RAG', span: 2, tall: true },
-        { label: '基础区块链 RAG', span: 2, tall: true },
-        { label: '可信 RAG（链上凭证 / 拦截告警）', span: 2, tall: true },
-        { label: '检索 · 验真 · 生成耗时拆分', span: 6 },
-      ]}
-      endpoints={['POST /api/v1/rag/compare', 'POST /api/v1/rag/query']}
-    />
-  );
-}
+import { ArrowUpRight, ChartColumn } from 'lucide-react';
 
 /** 审计与实验大屏中的实验指标区域，占位待 #27 实现。 */
 export function ExperimentMetricsSection() {

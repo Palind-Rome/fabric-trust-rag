@@ -4,7 +4,7 @@ import AttackLabPage from './pages/AttackLabPage';
 import { AuditTimelinePage } from './pages/AuditTimelinePage';
 import { GovernancePage } from './pages/GovernancePage';
 import { OverviewPage } from './pages/OverviewPage';
-import { RagComparePage } from './pages/placeholders';
+import { RagComparePage } from './pages/RagComparePage';
 import { NotFoundPage, RouteErrorPage } from './pages/StatusPages';
 
 export const router = createBrowserRouter([
