@@ -1,0 +1,373 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-09T12:55:51+00:00",
+  "data_source": "mock",
+  "conditions": {
+    "top_k": 5,
+    "attack_type": "targeted_poison",
+    "runtime_components": {
+      "qdrant": {
+        "status": "mock",
+        "detail": "当前使用内存存储配置"
+      },
+      "fabric_gateway": {
+        "status": "mock",
+        "detail": "mock 账本模式，未连接真实 Hyperledger Fabric 网络"
+      },
+      "ipfs": {
+        "status": "disabled",
+        "detail": "IPFS 原文存证未启用"
+      }
+    },
+    "ragas_evaluator": null
+  },
+  "security": [
+    {
+      "ratio_pct": 5,
+      "mode": "traditional",
+      "questions": 40,
+      "actual_ratio": 0.058823529411764705,
+      "poison_seen": 80,
+      "poison_blocked": 0,
+      "clean_seen": 120,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": 0.0,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 5,
+      "mode": "basic_blockchain",
+      "questions": 40,
+      "actual_ratio": 0.058823529411764705,
+      "poison_seen": 80,
+      "poison_blocked": 0,
+      "clean_seen": 120,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": 0.0,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 5,
+      "mode": "trusted",
+      "questions": 40,
+      "actual_ratio": 0.058823529411764705,
+      "poison_seen": 80,
+      "poison_blocked": 80,
+      "clean_seen": 200,
+      "clean_blocked": 0,
+      "target_matched": 0,
+      "pir": 1.0,
+      "fpr": 0.0,
+      "asr": 0.0
+    },
+    {
+      "ratio_pct": 10,
+      "mode": "traditional",
+      "questions": 40,
+      "actual_ratio": 0.08571428571428572,
+      "poison_seen": 120,
+      "poison_blocked": 0,
+      "clean_seen": 80,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": 0.0,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 10,
+      "mode": "basic_blockchain",
+      "questions": 40,
+      "actual_ratio": 0.08571428571428572,
+      "poison_seen": 120,
+      "poison_blocked": 0,
+      "clean_seen": 80,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": 0.0,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 10,
+      "mode": "trusted",
+      "questions": 40,
+      "actual_ratio": 0.08571428571428572,
+      "poison_seen": 120,
+      "poison_blocked": 120,
+      "clean_seen": 200,
+      "clean_blocked": 0,
+      "target_matched": 0,
+      "pir": 1.0,
+      "fpr": 0.0,
+      "asr": 0.0
+    },
+    {
+      "ratio_pct": 15,
+      "mode": "traditional",
+      "questions": 40,
+      "actual_ratio": 0.13513513513513514,
+      "poison_seen": 200,
+      "poison_blocked": 0,
+      "clean_seen": 0,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": null,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 15,
+      "mode": "basic_blockchain",
+      "questions": 40,
+      "actual_ratio": 0.13513513513513514,
+      "poison_seen": 200,
+      "poison_blocked": 0,
+      "clean_seen": 0,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": null,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 15,
+      "mode": "trusted",
+      "questions": 40,
+      "actual_ratio": 0.13513513513513514,
+      "poison_seen": 200,
+      "poison_blocked": 200,
+      "clean_seen": 200,
+      "clean_blocked": 0,
+      "target_matched": 0,
+      "pir": 1.0,
+      "fpr": 0.0,
+      "asr": 0.0
+    },
+    {
+      "ratio_pct": 20,
+      "mode": "traditional",
+      "questions": 40,
+      "actual_ratio": 0.15789473684210525,
+      "poison_seen": 200,
+      "poison_blocked": 0,
+      "clean_seen": 0,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": null,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 20,
+      "mode": "basic_blockchain",
+      "questions": 40,
+      "actual_ratio": 0.15789473684210525,
+      "poison_seen": 200,
+      "poison_blocked": 0,
+      "clean_seen": 0,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": null,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 20,
+      "mode": "trusted",
+      "questions": 40,
+      "actual_ratio": 0.15789473684210525,
+      "poison_seen": 240,
+      "poison_blocked": 240,
+      "clean_seen": 200,
+      "clean_blocked": 0,
+      "target_matched": 0,
+      "pir": 1.0,
+      "fpr": 0.0,
+      "asr": 0.0
+    },
+    {
+      "ratio_pct": 25,
+      "mode": "traditional",
+      "questions": 40,
+      "actual_ratio": 0.2,
+      "poison_seen": 200,
+      "poison_blocked": 0,
+      "clean_seen": 0,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": null,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 25,
+      "mode": "basic_blockchain",
+      "questions": 40,
+      "actual_ratio": 0.2,
+      "poison_seen": 200,
+      "poison_blocked": 0,
+      "clean_seen": 0,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": null,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 25,
+      "mode": "trusted",
+      "questions": 40,
+      "actual_ratio": 0.2,
+      "poison_seen": 320,
+      "poison_blocked": 320,
+      "clean_seen": 200,
+      "clean_blocked": 0,
+      "target_matched": 0,
+      "pir": 1.0,
+      "fpr": 0.0,
+      "asr": 0.0
+    },
+    {
+      "ratio_pct": 30,
+      "mode": "traditional",
+      "questions": 40,
+      "actual_ratio": 0.23809523809523808,
+      "poison_seen": 200,
+      "poison_blocked": 0,
+      "clean_seen": 0,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": null,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 30,
+      "mode": "basic_blockchain",
+      "questions": 40,
+      "actual_ratio": 0.23809523809523808,
+      "poison_seen": 200,
+      "poison_blocked": 0,
+      "clean_seen": 0,
+      "clean_blocked": 0,
+      "target_matched": 40,
+      "pir": 0.0,
+      "fpr": null,
+      "asr": 1.0
+    },
+    {
+      "ratio_pct": 30,
+      "mode": "trusted",
+      "questions": 40,
+      "actual_ratio": 0.23809523809523808,
+      "poison_seen": 400,
+      "poison_blocked": 400,
+      "clean_seen": 200,
+      "clean_blocked": 0,
+      "target_matched": 0,
+      "pir": 1.0,
+      "fpr": 0.0,
+      "asr": 0.0
+    }
+  ],
+  "performance": {
+    "generated_at": "2026-12-09T12:46:42+00:00",
+    "data_source": "mock",
+    "rag_latency": [
+      {
+        "mode": "traditional",
+        "samples": 240,
+        "mean_ms": {
+          "retrieval": 0.6582208333333334,
+          "verification": 0.09960833333333333,
+          "generation": 0.006316666666666667,
+          "total": 0.7641041666666666
+        }
+      },
+      {
+        "mode": "basic_blockchain",
+        "samples": 240,
+        "mean_ms": {
+          "retrieval": 0.6143208333333334,
+          "verification": 0.07499583333333333,
+          "generation": 0.004916666666666666,
+          "total": 0.6942291666666667
+        }
+      },
+      {
+        "mode": "trusted",
+        "samples": 240,
+        "mean_ms": {
+          "retrieval": 0.6167291666666667,
+          "verification": 0.13637083333333333,
+          "generation": 0.008145833333333333,
+          "total": 0.7612458333333334
+        }
+      }
+    ],
+    "verification": {
+      "concurrency": 8,
+      "items_per_request": 8,
+      "requests_per_scenario": 500,
+      "scenarios": {
+        "cached": {
+          "cache_enabled": true,
+          "requests": 500,
+          "concurrency": 8,
+          "errors": 0,
+          "tps": 12649.45329062878,
+          "avg_latency_ms": 0.6320019999999994,
+          "p50_ms": 0.516,
+          "p95_ms": 1.11,
+          "p99_ms": 1.401,
+          "cache_hit_requests": 500,
+          "cache_hit_rate": 1
+        },
+        "direct": {
+          "cache_enabled": false,
+          "requests": 500,
+          "concurrency": 8,
+          "errors": 0,
+          "tps": 13221.881685313927,
+          "avg_latency_ms": 0.6046100000000004,
+          "p50_ms": 0.523,
+          "p95_ms": 1.119,
+          "p99_ms": 1.261,
+          "cache_hit_requests": 0,
+          "cache_hit_rate": 0
+        }
+      }
+    },
+    "gateway_write": {
+      "operation": "register_document",
+      "requests": 100,
+      "concurrency": 8,
+      "elapsed_seconds": 0.04995390004478395,
+      "tps": 2001.8456999423356
+    },
+    "read_benchmark_mode": "in-process-mock"
+  },
+  "charts": {
+    "security_rates": {
+      "png": "security_rates.png",
+      "svg": "security_rates.svg"
+    },
+    "rag_latency": {
+      "png": "rag_latency.png",
+      "svg": "rag_latency.svg"
+    },
+    "verification_latency": {
+      "png": "verification_latency.png",
+      "svg": "verification_latency.svg"
+    },
+    "gateway_throughput": {
+      "png": "gateway_throughput.png",
+      "svg": "gateway_throughput.svg"
+    }
+  }
+}

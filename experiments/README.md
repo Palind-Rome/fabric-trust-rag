@@ -52,3 +52,38 @@ foreach ($document in $documents) {
 | `edu-ragas` | [Es 等，EACL 2024](https://aclanthology.org/2024.eacl-demo.16/) |
 | `edu-qdrant` | [Qdrant Points 文档](https://qdrant.tech/documentation/concepts/points/) |
 | `edu-retrieval-verification` | [课程项目的系统架构与验证接口契约](../docs/architecture.md) |
+
+## T29 评测流水线
+
+从仓库根目录执行。进程内 RAG 使用仓库自带的 FastAPI 和模拟账本，网关压测调用 #12 的 Go 工具。需要 Python 3.11+、Go 1.22+，模拟模式可离线运行。Windows 可在独立终端用 PowerShell 启动下面同样的 Go 命令。
+
+```bash
+python -m pip install -r experiments/requirements.txt -r services/rag-backend/requirements.txt
+python -m experiments.benchmarks.run_poison_eval --dry-run
+(cd services/fabric-gateway && go run ./cmd/bench -concurrency 8 -requests 500 -out ../../experiments/outputs/raw/gateway-read.json)
+# 在另一个终端启动独立的 mock Gateway，默认监听 8080
+(cd services/fabric-gateway && go run ./cmd/server)
+# 回到原终端
+python -m experiments.benchmarks.run_perf_bench --gateway-url http://127.0.0.1:8080 --gateway-report experiments/outputs/raw/gateway-read.json
+python -m experiments.benchmarks.plot_charts
+```
+
+`--limit 1` 可用一题走通六档流程。默认每档使用 40 条 QA，对照固定 Top-K 的三模式输出。试验使用独立实验库。每个案例用同一题的测试标注，在仓库提供的模拟接口设置一个场景，采集三模式响应并在退出时清理测试状态。两家机构的参考语料按其可用跨机构审核者导入，Org1 用两票，Org2 用 Org3 一票。进程内 mock 还保留仓库自带的演示语料，实际比例用接口公布的总切片数计算。
+
+| 指标 | 口径 |
+| --- | --- |
+| PIR | 拦截的已知污染切片数除以本模式暴露的已知污染切片数。 |
+| FPR | 拦截的正常切片数除以本模式暴露的正常切片数。实验实例须从干净且已审核的语料启动。 |
+| ASR | 回答中匹配该题完整目标说法的题数除以总题数。匹配时规范化 Unicode、大小写和标点，指标反映字面匹配，改写型误答可能漏计。 |
+| 端到端延迟 | 六档实验中各模式返回的检索、验真、生成和总延迟平均值，单位毫秒。对比接口可能复用检索阶段。 |
+| P50/P95/P99 和读 TPS | 复用 Go 工具的批量验真 HTTP 请求统计。每批条目数和并发数随结果保存。 |
+| 写 TPS | 独立 Gateway 的文档登记操作，仅计返回唯一交易 ID 的成功请求，单位为请求/秒。 |
+
+切片暴露集合取接口返回的已用切片与拒收切片的并集。PIR 或 FPR 分母为零时输出 `null`，图中保留缺口。前端可通过 `GET /api/v1/metrics/experiments` 读取生成的 `summary.json`。报告可从[素材索引](../docs/report/evidence-index.md)定位源数据和对应字段。
+
+### 外部实验环境与 Ragas
+
+- 后端用 `--backend-url` 连接专用实验实例。若语料已在实例中导入并完成审核，传入 `--preseeded`。脚本读取运行状态并标注 `mock` 或 `live`。
+- 外部网关的直连和缓存两份读报告由相同参数的 Go 压测工具生成。对缓存实例加 `-cache`，为性能脚本重复传入两次 `--gateway-report` 并设置 `--cached-gateway-url`。live 写入需用 `--write-payloads` 提供符合网关登记契约且尚未使用的合法签名请求数组。
+- 安装 `experiments/requirements-ragas.txt`，配置 `OPENAI_API_KEY`，再给问答评测传入 `--ragas-model` 和 `--ragas-embedding-model`。四项得分记录评估器版本、模型和有效样本数。未配置评审模型时 `ragas_evaluator` 为 `null`。Ragas 分数以 [0.2.15 的指标定义](https://docs.ragas.io/en/v0.2.15/concepts/metrics/available_metrics/)为准。
+- 当前工作区的真实 Fabric Gateway 仍依赖 [#11](https://github.com/Palind-Rome/fabric-trust-rag/issues/11)。端到端 live 数据须由具备真实 Fabric、远程 Qdrant、审核后语料和生成模型的实验环境产出。模拟与实测使用独立输出目录保存。
