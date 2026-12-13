@@ -1,0 +1,23 @@
+[trustrag] ca_org1 运行中
+[trustrag] ca_org2 运行中
+[trustrag] ca_org3 运行中
+[trustrag] ca_orderer 运行中
+[trustrag] orderer.trustrag.com 运行中
+[trustrag] peer0.org1.trustrag.com 运行中
+[trustrag] peer0.org2.trustrag.com 运行中
+[trustrag] peer0.org3.trustrag.com 运行中
+[trustrag] org1 通道 ragchannel 正常
+[trustrag] org2 通道 ragchannel 正常
+[trustrag] org3 通道 ragchannel 正常
+[trustrag] org1 链码 trustrag 已提交
+[trustrag] org2 链码 trustrag 已提交
+[trustrag] org3 链码 trustrag 已提交
+[trustrag] 冒烟文档 trustrag-smoke-doc 可查询
+[trustrag] 演示环境健康检查通过
+trustrag-smoke-doc v1 PENDING 0 dd4294ae9e6eab85e1aec1fa8d11c5aab608c3d469db7a09b8f71fba2f9dd4f9
+trustrag smoke chunk False NOT_APPROVED
+modified smoke chunk False NOT_APPROVED
+org2 PENDING 1 972d245fb9093a6d23aacbfabd01b4092cb2176fde4c996d1306734c96d6c85d
+org3 APPROVED 2 5ff254249c3a2aaaae1ab2c6dbd6fdb1f558d47905124d18f15338da8f4076e0
+trustrag smoke chunk True OK
+modified smoke chunk False HASH_MISMATCH

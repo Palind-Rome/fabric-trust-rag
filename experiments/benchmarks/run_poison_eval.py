@@ -159,7 +159,7 @@ def aggregate(rows):
     return groups
 
 
-def score_ragas(rows, model, embedding_model):
+def score_ragas(rows, model, embedding_model, *, strict=True):
     from langchain_openai import ChatOpenAI, OpenAIEmbeddings
     from ragas import EvaluationDataset, SingleTurnSample, evaluate
     from ragas.metrics import (
@@ -191,7 +191,7 @@ def score_ragas(rows, model, embedding_model):
         metrics=metrics,
         llm=ChatOpenAI(model=model, temperature=0),
         embeddings=OpenAIEmbeddings(model=embedding_model),
-        raise_exceptions=True,
+        raise_exceptions=strict,
     )
     if len(result.scores) != len(rows):
         raise RuntimeError("Ragas 返回的评分行数与样本数不一致")

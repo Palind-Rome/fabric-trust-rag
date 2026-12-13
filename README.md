@@ -8,6 +8,12 @@
 
 ---
 
+## 答辩材料
+
+[六分钟 PPT](docs/slides/Fabric-Trust-RAG.pptx) · [投影 PDF](docs/slides/Fabric-Trust-RAG.pdf) · [逐页讲稿](docs/slides/speaker-notes.md) · [实验报告](docs/report/Fabric-Trust-RAG.pdf) · [五分钟演示](docs/demo-playbook.md) · [数据与复核](docs/report/evidence-index.md)
+
+根目录运行 `bash scripts/defense.sh` 启动浏览器仿真。模型回放和本机真实 Fabric 测试分开执行，界面交易号为示例。请勿把两项独立实验的结果当作在线全链路性能。
+
 ## 项目简介
 
 面向**医疗联盟、高校教研**等多机构共建大模型知识库的场景，解决传统中心化 RAG 的三大核心痛点：
