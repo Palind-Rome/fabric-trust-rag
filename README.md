@@ -12,7 +12,9 @@
 
 [六分钟 PPT](docs/slides/Fabric-Trust-RAG.pptx) · [投影 PDF](docs/slides/Fabric-Trust-RAG.pdf) · [逐页讲稿](docs/slides/speaker-notes.md) · [实验报告](docs/report/Fabric-Trust-RAG.pdf) · [五分钟演示](docs/demo-playbook.md) · [数据与复核](docs/report/evidence-index.md)
 
-根目录运行 `bash scripts/defense.sh` 启动浏览器仿真。模型回放和本机真实 Fabric 测试分开执行，界面交易号为示例。请勿把两项独立实验的结果当作在线全链路性能。
+[在线联调录像（36 秒）](docs/slides/online-demo.mp4) · [真实链、Qdrant 与 OpenAI 联调说明](docs/online-demo.md) · [交易与同题回答](docs/report/evidence/online.json)
+
+根目录运行 `bash scripts/defense.sh` 启动离线浏览器仿真。录像和离线仿真均不需要密钥。只有重新调用模型才需要有效的 OpenAI Key。
 
 ## 项目简介
 

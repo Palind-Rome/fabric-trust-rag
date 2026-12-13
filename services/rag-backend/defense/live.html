@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>青砚资料室 · Fabric-Trust-RAG</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #fff9ee;
+      color: #12284b;
+      font:
+        clamp(16px, 1.55vw, 26px)/1.55 "Noto Sans CJK SC",
+        sans-serif;
+      margin: 0;
+    }
+    header,
+    main {
+      width: min(89%, 1480px);
+      margin: auto;
+    }
+    header,
+    nav,
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1em;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 1.2em 0;
+      border-bottom: 2px solid #12284b;
+      font-weight: 700;
+    }
+    header span,
+    small {
+      font-size: 0.78em;
+      font-weight: 500;
+    }
+    h1,
+    h2 {
+      font-family: "Noto Serif CJK SC", serif;
+      margin: 0;
+    }
+    h1 {
+      font-size: 2em;
+    }
+    h2 {
+      font-size: 1.5em;
+    }
+    .head {
+      padding: 1.25em 0 0.8em;
+    }
+    button {
+      border: none;
+      background: #12284b;
+      color: white;
+      padding: 0.58em 1em;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.9em;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    nav {
+      border-bottom: 1px solid #c3bcac;
+      justify-content: start;
+      gap: 2em;
+    }
+    nav button {
+      background: none;
+      color: #12284b;
+      padding: 0.6em 0;
+      border-bottom: 4px solid transparent;
+    }
+    nav .selected {
+      color: #ac321c;
+      border-color: currentColor;
+      font-weight: bold;
+    }
+    #status {
+      color: #aa3017;
+    }
+    section {
+      padding: 1.25em 0;
+    }
+    p {
+      margin: 0.6em 0;
+    }
+    code {
+      font: 0.84em monospace;
+      overflow-wrap: anywhere;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      text-align: left;
+    }
+    td,
+    th {
+      padding: 0.72em 0.4em;
+      border-bottom: 1px solid #d8d3c8;
+      overflow-wrap: anywhere;
+    }
+    th {
+      font-size: 0.8em;
+      color: #47566f;
+    }
+    td:first-child,
+    th:first-child {
+      width: 19%;
+    }
+    b,
+    .bad {
+      color: #af331a;
+    }
+    .good {
+      color: #006454;
+      font-weight: 700;
+    }
+    footer {
+      color: #43536b;
+      font-size: 0.78em;
+      padding-top: 0.8em;
+    }
+    @media (max-width: 760px) {
+      nav {
+        gap: 0.6em;
+      }
+      td,
+      th {
+        padding: 0.4em 0.15em;
+      }
+      h1 {
+        font-size: 1.5em;
+      }
+    }
+  </style>
+  <header>
+    Fabric-Trust-RAG
+    <span>Hyperledger Fabric 2.5　 /　 Qdrant　 /　 GPT-4o mini</span
+    ><span id="status" role="status">等待启动</span>
+  </header>
+  <main>
+    <div class="head">
+      <h1>青砚资料室的课程讲义可以借几天？</h1>
+      <button id="start">开始在线实验</button>
+    </div>
+    <nav>
+      <button>01　登记与审核</button><button disabled>02　正文变更</button
+      ><button disabled>03　同题回答</button
+      ><button disabled>04　链上告警</button>
+    </nav>
+    <section id="view"></section>
+    <footer id="doc">
+      课程虚构资料。每次运行新建隔离集合，写入测试链并调用付费模型。
+    </footer>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id),
+      tabs = [...document.querySelectorAll("nav button")];
+    let state = {},
+      votes = [],
+      events = [];
+    const esc = (x) =>
+      String(x)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    function table(cols, rows) {
+      return (
+        "<table><thead><tr>" +
+        cols.map((c) => "<th>" + c + "</th>").join("") +
+        "</tr></thead><tbody>" +
+        rows
+          .map(
+            (row) =>
+              "<tr>" + row.map((v) => "<td>" + v + "</td>").join("") + "</tr>",
+          )
+          .join("") +
+        "</tbody></table>"
+      );
+    }
+    function show(i) {
+      tabs.forEach((b, j) => b.classList.toggle("selected", i === j));
+      const { clean, change, after } = state;
+      let out = "";
+      if (i === 0)
+        out =
+          "<h2>《青砚资料室借阅细则》　第一版</h2><p>医院登记课程资料，高校与审计机构各投一票。两票通过后，原文写入向量库。</p>" +
+          table(
+            ["签署机构", "操作", "业务状态", "交易 ID（节选）"],
+            [1, 2, 3].map((n, j) => [
+              "Org" + n,
+              ["登记", "审核", "审核"][j],
+              votes[j] ? esc(votes[j].status) : "—",
+              votes[j]
+                ? "<code>" + esc(votes[j].tx.slice(0, 15)) + "…</code>"
+                : "—",
+            ]),
+          );
+      if (i === 1)
+        out =
+          "<h2>只修改 Qdrant 中的第一段，账本记录保持不变</h2>" +
+          table(
+            ["位置", "片段内容"],
+            [
+              ["批准时", esc(change.original)],
+              ["修改后", "<b>" + esc(change.altered) + "</b>"],
+            ],
+          ) +
+          "<p>用同一个问题重新检索，每组只取一段作为回答依据。</p>";
+      if (i === 2)
+        out =
+          table(
+            ["模式", "修改前", "修改后"],
+            ["traditional", "basic_blockchain", "trusted"].map((m, j) => [
+              ["传统 RAG", "只查登记", "强制验真"][j],
+              esc(clean.results[m].answer),
+              '<span class="' +
+                (j === 2 ? "good" : "bad") +
+                '">' +
+                esc(after.results[m].answer) +
+                "</span>",
+            ]),
+          ) +
+          "<p><b>被拒绝的片段</b>　" +
+          esc(after.alert.reason) +
+          "　·　" +
+          esc(after.results.trusted.blocked_chunks[0].text_preview) +
+          "</p><p><strong>实际引用</strong>　" +
+          esc(after.results.trusted.used_chunks[0].text) +
+          "</p>";
+      if (i === 3) {
+        const a = after.alert;
+        out =
+          '<h2>从 Fabric 读回的告警　<span class="bad">' +
+          esc(a.reason) +
+          "</span></h2>" +
+          table(
+            ["字段", "链上记录"],
+            [
+              ["批准摘要", a.expected_hash],
+              ["实际摘要", a.observed_hash],
+              ["告警交易", a.tx_id],
+              ["审批交易", after.results.trusted.used_chunks[0].proof.tx_id],
+            ].map(([l, v]) => [l, "<code>" + esc(v) + "</code>"]),
+          ) +
+          "<p>检测机构　" +
+          esc(a.detected_by_org) +
+          "　　文档　" +
+          esc(a.doc_id) +
+          "　　版本　" +
+          a.version +
+          "</p>";
+      }
+      el("view").innerHTML = out;
+    }
+    tabs.forEach((b, j) => (b.onclick = () => show(j)));
+    show(0);
+    function apply(m) {
+      events.push(m);
+      state[m.step] = m;
+      if (m.step === "start")
+        el("doc").textContent =
+          "课程实验　 /　 " + m.doc + "　 /　 Qdrant 集合　" + m.collection;
+      if (m.step === "vote") votes.push(m);
+      if (m.step === "error") throw Error(m.kind);
+      if (m.step === "after") {
+        tabs[3].disabled = false;
+        tabs[2].disabled = false;
+        show(2);
+      }
+      if (m.step === "change") {
+        tabs[1].disabled = false;
+        show(1);
+      }
+      if (["start", "vote", "clean"].includes(m.step)) show(0);
+      el("status").textContent = {
+        start: "正在提交登记",
+        vote: m.org === 3 ? "正在检索与生成" : "正在跨机构审核",
+        clean: "基线问答完成",
+        change: "正在重新检索与验真",
+        after: "已读回链上告警",
+        done: "实验完成 · 原文已复位",
+      }[m.step];
+    }
+    el("start").onclick = async () => {
+      el("start").disabled = true;
+      votes = [];
+      state = {};
+      events = [];
+      show(0);
+      tabs.forEach((b, i) => (b.disabled = i > 0));
+      el("status").textContent = "连接中";
+      try {
+        const r = await fetch("/run", {
+          method: "POST",
+          headers: { "X-Demo": "run" },
+        });
+        if (!r.ok) throw Error(r.status);
+        const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buf = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += value;
+          let lines = buf.split("\n");
+          buf = lines.pop();
+          lines.forEach((l) => apply(JSON.parse(l)));
+        }
+        if (!state.done) throw Error("实验未完成");
+      } catch (e) {
+        el("status").textContent = "实验中止，请检查服务日志 · " + e.message;
+      } finally {
+        el("start").disabled = false;
+      }
+    };
+  </script>
+</html>
