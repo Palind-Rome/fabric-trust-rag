@@ -111,7 +111,7 @@ func main() {
 	backend = cached
 
 	srv := &http.Server{
-		Addr:              ":" + port,
+		Addr:              os.Getenv("FABRIC_GATEWAY_HOST") + ":" + port,
 		Handler:           api.NewServer(backend),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -120,8 +120,8 @@ func main() {
 	defer stop()
 
 	go func() {
-		log.Printf("[fabric-gateway] listening on :%s (mode=%s, channel=%s, chaincode=%s, verify_cache=%t)",
-			port, mode, channel, chaincode, verifyCacheEnabled)
+		log.Printf("[fabric-gateway] listening on %s (mode=%s, channel=%s, chaincode=%s, verify_cache=%t)",
+			srv.Addr, mode, channel, chaincode, verifyCacheEnabled)
 		if serveErr := srv.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 			log.Fatalf("[fabric-gateway] server error: %v", serveErr)
 		}

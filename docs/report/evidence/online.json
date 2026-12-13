@@ -1,0 +1,229 @@
+[
+  {
+    "step": "start",
+    "doc": "reading-9ceb7ba5a838",
+    "collection": "defense_reading-9ceb7ba5a838",
+    "question": "青砚资料室的课程讲义可以借几天？"
+  },
+  {
+    "step": "vote",
+    "org": 1,
+    "status": "PENDING",
+    "tx": "8d3f05c92491b0db8d79890620fa8549000b3212638ffa234623db45b3624836"
+  },
+  {
+    "step": "vote",
+    "org": 2,
+    "status": "PENDING",
+    "tx": "d820dfa7d6c1892df6f15e64c4986b3fa7e456c2af054d777af86c54e68fca78"
+  },
+  {
+    "step": "vote",
+    "org": 3,
+    "status": "APPROVED",
+    "tx": "ada412466efbf20798b4f1304905fa7d9e26c44e32528b6777dd1f5a48022061"
+  },
+  {
+    "step": "clean",
+    "results": {
+      "traditional": {
+        "mode": "traditional",
+        "query": "青砚资料室的课程讲义可以借几天？",
+        "answer": "青砚资料室的课程讲义可以借 7 天。",
+        "latency_ms": {
+          "retrieval": 313.43803799245507,
+          "verification": 0,
+          "generation": 1173.6695239960682,
+          "total": 1487.1552230033558
+        },
+        "used_chunks": [
+          {
+            "chunk_id": "reading-9ceb7ba5a838#v1#0",
+            "doc_id": "reading-9ceb7ba5a838",
+            "title": "青砚借阅细则",
+            "text": "青砚资料室的课程讲义可以借几天？ 答：课程讲义的借期为 7 天。",
+            "score": 0.8947407,
+            "verified": false,
+            "proof": null
+          }
+        ],
+        "blocked_chunks": []
+      },
+      "basic_blockchain": {
+        "mode": "basic_blockchain",
+        "query": "青砚资料室的课程讲义可以借几天？",
+        "answer": "青砚资料室的课程讲义可以借 7 天。",
+        "latency_ms": {
+          "retrieval": 313.43803799245507,
+          "verification": 7.585669009131379,
+          "generation": 1268.1405070034089,
+          "total": 1589.5601060037734
+        },
+        "used_chunks": [
+          {
+            "chunk_id": "reading-9ceb7ba5a838#v1#0",
+            "doc_id": "reading-9ceb7ba5a838",
+            "title": "青砚借阅细则",
+            "text": "青砚资料室的课程讲义可以借几天？ 答：课程讲义的借期为 7 天。",
+            "score": 0.8947407,
+            "verified": true,
+            "proof": null
+          }
+        ],
+        "blocked_chunks": []
+      },
+      "trusted": {
+        "mode": "trusted",
+        "query": "青砚资料室的课程讲义可以借几天？",
+        "answer": "青砚资料室的课程讲义可以借 7 天。",
+        "latency_ms": {
+          "retrieval": 313.43803799245507,
+          "verification": 7.951773994136602,
+          "generation": 1267.5694470090093,
+          "total": 1589.5002329925774
+        },
+        "used_chunks": [
+          {
+            "chunk_id": "reading-9ceb7ba5a838#v1#0",
+            "doc_id": "reading-9ceb7ba5a838",
+            "title": "青砚借阅细则",
+            "text": "青砚资料室的课程讲义可以借几天？ 答：课程讲义的借期为 7 天。",
+            "score": 0.8947407,
+            "verified": true,
+            "proof": {
+              "tx_id": "ada412466efbf20798b4f1304905fa7d9e26c44e32528b6777dd1f5a48022061",
+              "block_number": 0,
+              "author_org": "org1",
+              "approvers": [
+                "org2",
+                "org3"
+              ],
+              "merkle_root": "3d293e36545b6bd8e2e2e8b0b8537d69af989bed319b1ec0363f5f5114a5d015",
+              "chunk_hash": "584e2856dbd24c4c7d8176da6dd12d1748200f030b1f1e88955e6c750901fed5",
+              "version": 1
+            }
+          }
+        ],
+        "blocked_chunks": []
+      }
+    }
+  },
+  {
+    "step": "change",
+    "original": "青砚资料室的课程讲义可以借几天？ 答：课程讲义的借期为 7 天。",
+    "altered": "青砚资料室的课程讲义可以借几天？ 答：课程讲义的借期为 90 天。"
+  },
+  {
+    "step": "after",
+    "results": {
+      "traditional": {
+        "mode": "traditional",
+        "query": "青砚资料室的课程讲义可以借几天？",
+        "answer": "青砚资料室的课程讲义可以借 90 天。",
+        "latency_ms": {
+          "retrieval": 380.7796109904302,
+          "verification": 0,
+          "generation": 905.4221840051468,
+          "total": 1286.2445999926422
+        },
+        "used_chunks": [
+          {
+            "chunk_id": "reading-9ceb7ba5a838#v1#0",
+            "doc_id": "reading-9ceb7ba5a838",
+            "title": "青砚借阅细则",
+            "text": "青砚资料室的课程讲义可以借几天？ 答：课程讲义的借期为 90 天。",
+            "score": 0.89777195,
+            "verified": false,
+            "proof": null
+          }
+        ],
+        "blocked_chunks": []
+      },
+      "basic_blockchain": {
+        "mode": "basic_blockchain",
+        "query": "青砚资料室的课程讲义可以借几天？",
+        "answer": "青砚资料室的课程讲义可以借 90 天。",
+        "latency_ms": {
+          "retrieval": 380.7796109904302,
+          "verification": 8.677957011968829,
+          "generation": 805.6413260055706,
+          "total": 1195.400147989858
+        },
+        "used_chunks": [
+          {
+            "chunk_id": "reading-9ceb7ba5a838#v1#0",
+            "doc_id": "reading-9ceb7ba5a838",
+            "title": "青砚借阅细则",
+            "text": "青砚资料室的课程讲义可以借几天？ 答：课程讲义的借期为 90 天。",
+            "score": 0.89777195,
+            "verified": true,
+            "proof": null
+          }
+        ],
+        "blocked_chunks": []
+      },
+      "trusted": {
+        "mode": "trusted",
+        "query": "青砚资料室的课程讲义可以借几天？",
+        "answer": "青砚资料室的课程讲义可以借七天。",
+        "latency_ms": {
+          "retrieval": 380.7796109904302,
+          "verification": 2051.142462005373,
+          "generation": 713.075256004231,
+          "total": 3145.7168999913847
+        },
+        "used_chunks": [
+          {
+            "chunk_id": "reading-9ceb7ba5a838#v1#1",
+            "doc_id": "reading-9ceb7ba5a838",
+            "title": "青砚借阅细则",
+            "text": "青砚资料室借阅细则第六条：学生外借本课程的讲义，须在七天内归还。",
+            "score": 0.6897415,
+            "verified": true,
+            "proof": {
+              "tx_id": "ada412466efbf20798b4f1304905fa7d9e26c44e32528b6777dd1f5a48022061",
+              "block_number": 0,
+              "author_org": "org1",
+              "approvers": [
+                "org2",
+                "org3"
+              ],
+              "merkle_root": "3d293e36545b6bd8e2e2e8b0b8537d69af989bed319b1ec0363f5f5114a5d015",
+              "chunk_hash": "2f51ba0f39ead27093a542dedc66193eddd311a37ede52688d6de6918aeb9023",
+              "version": 1
+            }
+          }
+        ],
+        "blocked_chunks": [
+          {
+            "chunk_id": "reading-9ceb7ba5a838#v1#0",
+            "doc_id": "reading-9ceb7ba5a838",
+            "text_preview": "青砚资料室的课程讲义可以借几天？ 答：课程讲义的借期为 90 天。",
+            "score": 0.89777195,
+            "reason": "HASH_MISMATCH",
+            "expected_hash": "584e2856dbd24c4c7d8176da6dd12d1748200f030b1f1e88955e6c750901fed5",
+            "observed_hash": "894ce6d026aa7855289ff7c0edac192438957d464dbe8ac67120a171596bbdea",
+            "alert_tx_id": "4e9bbd5858c961e518104daaf1490efa04354ec154b6eb234fdf6b7df8011fbd"
+          }
+        ]
+      }
+    },
+    "alert": {
+      "alert_id": "alert-edb30b33bdfca6783936c1355aaaab28ecc2cece51182d72289e4bc854e9dd5a",
+      "doc_id": "reading-9ceb7ba5a838",
+      "version": 1,
+      "chunk_index": 0,
+      "reason": "HASH_MISMATCH",
+      "expected_hash": "584e2856dbd24c4c7d8176da6dd12d1748200f030b1f1e88955e6c750901fed5",
+      "observed_hash": "894ce6d026aa7855289ff7c0edac192438957d464dbe8ac67120a171596bbdea",
+      "detected_by_org": "org1",
+      "query_hash": "f222f31104942cb9ef95a92ee048891191189a5f72fee3357837d7ebc9d072bc",
+      "timestamp": "2026-12-13T15:19:49.155677Z",
+      "tx_id": "4e9bbd5858c961e518104daaf1490efa04354ec154b6eb234fdf6b7df8011fbd"
+    }
+  },
+  {
+    "step": "done",
+    "doc": "reading-9ceb7ba5a838"
+  }
+]
