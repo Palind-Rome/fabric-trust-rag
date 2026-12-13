@@ -35,7 +35,7 @@
 
 - [模型输出](../../experiments/outputs/openai.json)与[语义评审](../../experiments/outputs/adoption.json)使用相同的 SHA-256 输入键。模型回放对应 summary.json 的 model_trial.groups，四项评分、原句命中率和语义采纳率各自独立。基准中的 conditions.ragas_evaluator 仅指原始 mock 生成器。
 - [三机构验收记录](evidence/fabric.txt)包含交易编号。[Gateway 逐次耗时](../../experiments/outputs/live-smoke.json)为真实链读取，独立于模型回放和原始 mock 性能图。完整在线问答尚未联调。
-- [答辩 PPT](../slides/Fabric-Trust-RAG.pptx)第 2、5、14 页使用浏览器仿真界面，第 4、10、13 页使用真实 Fabric 测试结果。封面与过渡页采用 AI 生成的示意图。
+- [答辩 PPT](../slides/Fabric-Trust-RAG.pptx)第 2、7 页摘录第 40 题的模型回放，第 5、14 页使用浏览器仿真界面，第 4、10、13 页使用真实 Fabric 测试结果。封面和演示过渡页采用[双色版画插图](../slides/print/prompts.md)。
 
 ## 复核步骤
 
