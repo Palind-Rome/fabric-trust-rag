@@ -1,3 +1,4 @@
+import { CompareTrial } from '../components/attack/CompareTrial';
 import { useId, useState } from 'react';
 import ChunkDiffCard from '../components/attack/ChunkDiffCard';
 import { getSampleEvidence, SAMPLE_SIZE } from '../components/attack/attackSamples';
@@ -41,6 +42,7 @@ export default function AttackLabPage() {
         <span className="al-source"><i aria-hidden="true" />本地演示样例</span>
       </header>
 
+      <CompareTrial />
       <div className="al-workspace">
         <form className="al-panel al-controls" onSubmit={(event) => {
           event.preventDefault();

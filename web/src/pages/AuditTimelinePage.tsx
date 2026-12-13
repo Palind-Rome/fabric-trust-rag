@@ -10,7 +10,7 @@ import { useApiQuery } from '../hooks/useApiQuery';
 import { AUDIT_TX_PARAM, REASON_META, findAlertByTx } from '../lib/audit';
 import { formatDateTime } from '../lib/format';
 import type { AlertRecord, VerifyReason } from '../types/api';
-import { ExperimentMetricsSection } from './placeholders';
+import { ExperimentMetricsSection } from './DashboardPage';
 
 const REFRESH_MS = 10_000;
 

@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router';
 import {
   CircleCheck,
   CircleX,
@@ -87,9 +88,11 @@ const TOP_K_OPTIONS = [3, 5, 10] as const;
 export function RagComparePage() {
   const inputId = useId();
   const topKId = useId();
-  const [draft, setDraft] = useState(DEFAULT_QUESTION);
+  const [params] = useSearchParams();
+  const initial = params.get('trial') === 'qdrant' ? 'Qdrant 中一个点包含哪三类内容？' : DEFAULT_QUESTION;
+  const [draft, setDraft] = useState(initial);
   const [topK, setTopK] = useState<number>(5);
-  const [submitted, setSubmitted] = useState({ query: DEFAULT_QUESTION, topK: 5, run: 0 });
+  const [submitted, setSubmitted] = useState({ query: initial, topK: 5, run: 0 });
   const [selectedChunk, setSelectedChunk] = useState<UsedChunk | null>(null);
 
   const compare = useApiQuery(`rag-compare:${submitted.run}:${submitted.topK}:${submitted.query}`, (api) =>
