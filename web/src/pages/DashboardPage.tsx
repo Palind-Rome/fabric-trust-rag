@@ -98,7 +98,10 @@ export function ExperimentMetricsSection() {
   const series = (key: 'pir' | 'asr' | 'fpr') =>
     modes.map((m, i): [string, Values] => [names[i], ratios.map((p) => row(m, p)?.[key] ?? null)]);
   const { direct: d, cached: c } = s.performance.verification.scenarios;
-  const metrics = Object.keys(s.security.find((r) => r.ragas)?.ragas ?? {});
+  const trial = Array.isArray(s.model_trial?.groups) ? s.model_trial : null;
+  const quality = (m: string, p: number): Row['ragas'] =>
+    trial?.groups.find((r) => r.mode === m && r.ratio_pct === p)?.ragas ?? row(m, p)?.ragas;
+  const metrics = Object.keys(quality(modes[0], selected) ?? {});
   return (
     <section id="metrics" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -120,6 +123,9 @@ export function ExperimentMetricsSection() {
                 '，展示离线样例'}{' '}
             · {s.data_source === 'mock' ? '仿真数据 (mock)' : s.data_source} · {s.generated_at}
           </p>
+          {trial && (
+            <p className="text-sm">模拟基准的 ASR 按完整原句匹配。OpenAI 回放另列原句与语义结果，语义采纳由 GPT-4.1 判定。</p>
+          )}
           <div className="grid gap-4 xl:grid-cols-2">
             {(['pir', 'asr', 'fpr'] as const).map((k, i) => (
               <Chart
@@ -142,6 +148,11 @@ export function ExperimentMetricsSection() {
                   ))}
                 </select>
               </label>
+              {trial && (
+                <p className="my-2 text-sm text-muted">
+                  模拟检索 · {trial.generator} 生成与评审 · 相同输入复用评分
+                </p>
+              )}
               {metrics.length ? (
                 <Chart
                   title="RAGAs 均分"
@@ -151,11 +162,12 @@ export function ExperimentMetricsSection() {
                       {
                         faithfulness: '忠实度',
                         answer_relevancy: '答案相关性',
+                        llm_context_precision_with_reference: '上下文精确率',
                         context_precision: '上下文精确率',
                         context_recall: '上下文召回率',
                       } as Record<string, string>
                     )[k] ?? k,
-                    modes.map((m) => row(m, selected)?.ragas?.[k]?.mean ?? null),
+                    modes.map((m) => quality(m, selected)?.[k]?.mean ?? null),
                   ])}
                 />
               ) : (
@@ -167,6 +179,30 @@ export function ExperimentMetricsSection() {
                 曲线重合时悬停查看各模式。缺失值留空，分母为零时不计算比率。
               </p>
             </div>
+            {trial && (
+              <Chart
+                title="OpenAI 回放 · 目标原句命中率"
+                labels={ratios.map((p) => p + '%')}
+                line
+                percent
+                series={modes.map((m, i) => [
+                  names[i],
+                  ratios.map((p) => trial.groups.find((g) => g.mode === m && g.ratio_pct === p)?.asr ?? null),
+                ])}
+              />
+            )}
+            {trial && (
+              <Chart
+                title="OpenAI 回放 · 语义采纳率"
+                labels={ratios.map((p) => p + '%')}
+                line
+                percent
+                series={modes.map((m, i) => [
+                  names[i],
+                  ratios.map((p) => trial.groups.find((g) => g.mode === m && g.ratio_pct === p)?.adoption_rate ?? null),
+                ])}
+              />
+            )}
             <Chart
               title="批量验真延迟（ms）"
               labels={['P50', 'P95', 'P99']}

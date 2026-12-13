@@ -86,4 +86,4 @@ python -m experiments.benchmarks.plot_charts
 - 后端用 `--backend-url` 连接专用实验实例。若语料已在实例中导入并完成审核，传入 `--preseeded`。脚本读取运行状态并标注 `mock` 或 `live`。
 - 外部网关的直连和缓存两份读报告由相同参数的 Go 压测工具生成。对缓存实例加 `-cache`，为性能脚本重复传入两次 `--gateway-report` 并设置 `--cached-gateway-url`。live 写入需用 `--write-payloads` 提供符合网关登记契约且尚未使用的合法签名请求数组。
 - 安装 `experiments/requirements-ragas.txt`，配置 `OPENAI_API_KEY`，再给问答评测传入 `--ragas-model` 和 `--ragas-embedding-model`。四项得分记录评估器版本、模型和有效样本数。未配置评审模型时 `ragas_evaluator` 为 `null`。Ragas 分数以 [0.2.15 的指标定义](https://docs.ragas.io/en/v0.2.15/concepts/metrics/available_metrics/)为准。
-- 当前工作区的真实 Fabric Gateway 仍依赖 [#11](https://github.com/Palind-Rome/fabric-trust-rag/issues/11)。端到端 live 数据须由具备真实 Fabric、远程 Qdrant、审核后语料和生成模型的实验环境产出。模拟与实测使用独立输出目录保存。
+- 真实 Fabric Gateway 已完成本机验真读测试，详见[实验报告](../docs/report/README.md)。端到端 live 数据须由具备真实 Fabric、远程 Qdrant、审核后语料和生成模型的实验环境产出。模拟与实测使用独立输出目录保存。

@@ -31,9 +31,28 @@
 | `experiments/outputs/raw/gateway-read.json` | [Go 并发压测工具](../../services/fabric-gateway/cmd/bench/main.go) 生成，用场景名核对读 TPS、缓存命中率和分位数。 |
 | `experiments/outputs/raw/performance.json` | [性能合并脚本](../../experiments/benchmarks/run_perf_bench.py) 生成，汇总 RAG 分阶段延迟、读压测与登记写 TPS。 |
 
-## 待补结果
+## 模型回放与本机真实链实验
 
-| 来源 | 状态 |
-| --- | --- |
-| Ragas 四项质量指标 | 待配置评审和嵌入模型后计算。当前 `conditions.ragas_evaluator` 为 `null`，没有对应图表。 |
-| live 评测、真实 Fabric 读写与延迟 | 待接入实际环境后采集。当前 Gateway 的真实 Fabric SDK 接入由 [#11](https://github.com/Palind-Rome/fabric-trust-rag/issues/11) 跟踪，后端也需要将模拟接口接到实验用的远程 Qdrant 切片存储。 |
+- [模型输出](../../experiments/outputs/openai.json)与[语义评审](../../experiments/outputs/adoption.json)使用相同的 SHA-256 输入键。模型回放对应 summary.json 的 model_trial.groups，四项评分、原句命中率和语义采纳率各自独立。基准中的 conditions.ragas_evaluator 仅指原始 mock 生成器。
+- [三机构验收记录](evidence/fabric.txt)包含交易编号。[Gateway 逐次耗时](../../experiments/outputs/live-smoke.json)为真实链读取，独立于模型回放和原始 mock 性能图。完整在线问答尚未联调。
+- [答辩 PPT](../slides/Fabric-Trust-RAG.pptx)第 2、5、14 页使用浏览器仿真界面，第 4、10、13 页使用真实 Fabric 测试结果。封面与过渡页采用 AI 生成的示意图。
+
+## 复核步骤
+
+先按实验 README 安装后端与评测依赖，使用 Python 3.11。在 experiments 目录执行以下命令，仅复跑本地模拟检索并用归档的真实模型输出重新汇总，不会发起模型请求。
+
+```bash
+python -m benchmarks.run_poison_eval --dry-run --output /tmp/replay.json
+cp outputs/summary.json /tmp/summary.json
+python -m benchmarks.summarize_trial /tmp/replay.json outputs/openai.json /tmp/summary.json outputs/adoption.json
+```
+
+若要重新调用付费模型，安装 requirements-ragas.txt 并在项目根目录 .env 配置 OPENAI_API_KEY。仅使用公开教学语料。下列命令生成新的独立结果，模型版本和采样可能影响复现。
+
+```bash
+python -m benchmarks.model_trial /tmp/replay.json /tmp/new-model.json --limit 160
+python -m benchmarks.judge_claims /tmp/new-model.json /tmp/new-votes.json
+python -m benchmarks.summarize_trial /tmp/replay.json /tmp/new-model.json /tmp/summary.json /tmp/new-votes.json
+```
+
+本机链按 blockchain/network/README.md 启动并部署。根目录执行 `bash scripts/verify-defense.sh` 只读检查。仅在全新课程测试网络首次登记后用 `bash scripts/verify-defense.sh --approve` 依序投两票。启动 live Gateway，设置 FABRIC_GATEWAY_PORT=18791 并关闭缓存，在 experiments 运行 `python -m benchmarks.live_smoke --out /tmp/new-live.json`。本次网关临时构建将监听地址限制在本机回环地址。

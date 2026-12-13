@@ -129,7 +129,8 @@ print(definition["sequence"], definition["version"])
 commit_chaincode() {
   peer_env org1
   log "提交链码定义"
-  peer lifecycle chaincode commit \
+  # All three local peers certify localhost, each with its own TLS root.
+  CORE_PEER_TLS_SERVERHOSTOVERRIDE=localhost peer lifecycle chaincode commit \
     -o localhost:7050 \
     --ordererTLSHostnameOverride "$ORDERER_HOST" \
     --channelID "$CHANNEL_NAME" \
