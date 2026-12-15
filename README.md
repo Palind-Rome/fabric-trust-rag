@@ -14,7 +14,7 @@
 
 [在线联调录像（36 秒）](docs/slides/online-demo.mp4) · [真实链、Qdrant 与 OpenAI 联调说明](docs/online-demo.md) · [交易与同题回答](docs/report/evidence/online.json)
 
-根目录运行 `bash scripts/defense.sh` 启动离线浏览器仿真。录像和离线仿真均不需要密钥。只有重新调用模型才需要有效的 OpenAI Key。
+根目录运行 `bash scripts/defense.sh` 打开[主站仿真](http://127.0.0.1:5173/)。本机已部署测试网络时，另开终端执行 `bash scripts/start-online-demo.sh` 打开[真实服务单题实验](http://127.0.0.1:18793/)。录像和离线仿真均不需要密钥。只有重新调用模型才需要有效的 OpenAI Key。
 
 ## 项目简介
 
