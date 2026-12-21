@@ -6,7 +6,7 @@
  */
 import type { Tone } from '../context/connection';
 import { ORGANIZATIONS, ORG_IDS, hasRole } from '../config/orgs';
-import type { DocumentStatus, OrgId } from '../types/api';
+import type { DocumentRecord, DocumentStatus, OrgId } from '../types/api';
 
 export type GovernanceAction = 'approve' | 'reject' | 'revoke';
 
@@ -88,4 +88,11 @@ export function eligibleEndorsers(author: OrgId): OrgId[] {
 /** 背书门槛上限：不超过可背书机构数，也不超过契约上限 3；否则文档永远无法批准。 */
 export function maxRequiredApprovals(author: OrgId): number {
   return Math.min(3, eligibleEndorsers(author).length);
+}
+
+/** Fabric 按交易顺序返回每次投票的快照，同一版本以最后一次为准。 */
+export function latestPerVersion(history: readonly DocumentRecord[]): DocumentRecord[] {
+  const byVersion = new Map<number, DocumentRecord>();
+  for (const record of history) byVersion.set(record.version, record);
+  return [...byVersion.values()].sort((a, b) => a.version - b.version);
 }
