@@ -129,7 +129,7 @@ export function DocumentRow({ doc, record, recordError, orgId, expanded, onToggl
   const id = useId();
   const [noteAction, setNoteAction] = useState<Exclude<GovernanceAction, 'approve'> | null>(null);
   const [note, setNote] = useState('');
-  const votable = record ?? doc;
+  const votable = record ? { ...record, status: doc.status } : doc;
   const hint = permissionHint(votable, orgId);
   const busy = busyAction !== null;
 

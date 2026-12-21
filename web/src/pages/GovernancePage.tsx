@@ -9,7 +9,7 @@ import { ORGANIZATIONS, ROLE_LABELS, hasRole } from '../config/orgs';
 import { useSession } from '../context/session';
 import { useApiQuery } from '../hooks/useApiQuery';
 import { shortHash } from '../lib/format';
-import { ACTION_LABELS, STATUS_META, type GovernanceAction } from '../lib/governance';
+import { ACTION_LABELS, STATUS_META, latestPerVersion, type GovernanceAction } from '../lib/governance';
 import { describeError } from '../services/errors';
 import type { DocumentRecord, DocumentStatus, DocumentSummary, OrgRole } from '../types/api';
 
@@ -51,7 +51,7 @@ export function GovernancePage() {
       items.map(async (doc): Promise<[string, RecordEntry]> => {
         try {
           const history = await client.documentHistory(doc.doc_id);
-          return [doc.doc_id, { record: history.versions.find((version) => version.version === doc.version) ?? null }];
+          return [doc.doc_id, { record: latestPerVersion(history.versions).find((version) => version.version === doc.version) ?? null }];
         } catch (error) {
           return [doc.doc_id, { error }];
         }

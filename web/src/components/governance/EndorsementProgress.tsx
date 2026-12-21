@@ -22,7 +22,7 @@ export function EndorsementProgress({
   approvers?: readonly OrgId[];
   status: DocumentStatus;
 }) {
-  const count = approvers?.length ?? approvalCount;
+  const count = approvalCount;
   const caption = status === 'APPROVED' ? '已达门槛' : status === 'PENDING' ? '背书中' : '已终止';
 
   return (

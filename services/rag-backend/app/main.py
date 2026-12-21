@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,6 +32,7 @@ from app.api.routes_rag import router as rag_router
 from app.attack.chunk_store import ChunkStore
 from app.attack.simulator import AttackSimulator, UnavailableAttackSimulator
 from app.config import Settings, get_settings
+from app.ingestion.live_documents import LiveDocuments
 from app.mocks.backend import build_mock_backend
 from app.retrieval.rag_engine import open_rag_engine
 from app.verifier.fabric_client import FabricAlertReader, open_fabric_client
@@ -116,9 +118,7 @@ def _register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(StarletteHTTPException)
-    async def _handle_http_exception(
-        request: Request, exc: StarletteHTTPException
-    ) -> JSONResponse:
+    async def _handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         code = _HTTP_ERROR_CODES.get(exc.status_code, "HTTP_ERROR")
         message = exc.detail if isinstance(exc.detail, str) else "请求失败"
         return JSONResponse(
@@ -210,6 +210,21 @@ def create_app(
                 if rag_engine is None and cfg.qdrant_mode == "remote":
                     application.state.rag_engine = await stack.enter_async_context(
                         open_rag_engine(cfg, fabric=fabric)
+                    )
+                if (
+                    document_service is None
+                    and cfg.fabric_mode == "live"
+                    and cfg.qdrant_mode == "remote"
+                ):
+                    gateway = await stack.enter_async_context(
+                        httpx.AsyncClient(
+                            base_url=cfg.fabric_gateway_url.rstrip("/") + "/api/fabric/",
+                            timeout=45,
+                            trust_env=False,
+                        )
+                    )
+                    application.state.document_service = LiveDocuments(
+                        gateway, getattr(application.state.rag_engine, "vector_store", None)
                     )
                 yield
             finally:

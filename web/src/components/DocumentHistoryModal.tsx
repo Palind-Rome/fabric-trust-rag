@@ -1,5 +1,6 @@
 import { ArrowRight, CircleCheck, CircleX, ShieldAlert, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { latestPerVersion } from '../lib/governance';
 import { useApiQuery } from '../hooks/useApiQuery';
 import { CHUNK_CHANGE_LABELS, REASON_META, compareVersions } from '../lib/audit';
 import { hashText, merkleRoot } from '../lib/crypto';
@@ -125,7 +126,7 @@ function TextChecker({ expected, chunkIndex }: { expected: string; chunkIndex: n
 }
 
 function HistoryContent({ history, focus }: { history: DocumentHistoryResponse; focus: HistoryFocus | null }) {
-  const versions = history.versions;
+  const versions = latestPerVersion(history.versions);
   const latest = versions[versions.length - 1];
   const [selected, setSelected] = useState(
     focus && versions.some((record) => record.version === focus.version) ? focus.version : latest.version,

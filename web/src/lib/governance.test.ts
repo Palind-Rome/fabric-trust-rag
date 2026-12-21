@@ -5,6 +5,7 @@ import { MockBackend } from '../services/mockBackend';
 import type { DocumentRecord, OrgId } from '../types/api';
 import {
   GOVERNANCE_ACTIONS,
+  latestPerVersion,
   actionPermission,
   eligibleEndorsers,
   maxRequiredApprovals,
@@ -78,4 +79,12 @@ describe('按机构身份判断审核权限', () => {
       }
     }
   });
+});
+
+it('同一版本从登记到两票通过后只使用最后的快照', () => {
+  const approved = latestRecords(fresh()).find((r) => r.status === 'APPROVED' && r.approvals.length === 2)!;
+  const pending = { ...approved, status: 'PENDING' as const, approvals: [] };
+  const first = { ...pending, approvals: approved.approvals.slice(0, 1) };
+  expect(latestPerVersion([pending, first])).toEqual([first]);
+  expect(latestPerVersion([pending, first, approved])).toEqual([approved]);
 });
